@@ -178,13 +178,14 @@ struct AllCollectionsView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Theme.background)
-        .navigationTitle(kind == .ramadan ? "التراويح" : kind == .fard ? "الفروض" : "الإصدارات")
+        .navigationTitle(kind == .ramadan ? "التراويح" : kind == .fard ? "الفروض" : kind == .mushaf ? "المصحف المرتّل" : "الإصدارات")
     }
 
     private func caption(_ c: CatalogCollection) -> String {
         switch kind {
         case .ramadan: ArabicText.count(c.nightCount, .night)
         case .fard: ArabicText.count(c.tracks.count, .prayer)
+        case .mushaf: ArabicText.count(c.tracks.count, .surah)
         default: ArabicText.count(c.tracks.count, .recitation)
         }
     }

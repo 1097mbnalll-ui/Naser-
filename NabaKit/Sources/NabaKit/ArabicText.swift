@@ -55,6 +55,7 @@ public enum ArabicText {
         public static let minute = Noun(one: "دقيقة", two: "دقيقتان", few: "دقائق", many: "دقيقة")
         public static let track = Noun(one: "مقطع واحد", two: "مقطعان", few: "مقاطع", many: "مقطعًا")
         public static let surah = Noun(one: "سورة واحدة", two: "سورتان", few: "سور", many: "سورة")
+        public static let mushaf = Noun(one: "مصحف واحد", two: "مصحفان", few: "مصاحف", many: "مصحفًا")
     }
 
     /// 1 → «ليلة واحدة», 2 → «ليلتان», 5 → «٥ ليالٍ», 29 → «٢٩ ليلة».
