@@ -18,13 +18,13 @@ struct HomeView: View {
                     if player.current == nil, let last = lastUnfinished {
                         ResumeCard(record: last.record, ref: last.ref)
                     }
+                    VStack(spacing: 12) {
+                        SectionCard(title: "الفروض", detail: fardDetail, colors: SectionCard.dawn, route: .allCollections(.fard))
+                        SectionCard(title: "التراويح", detail: ramadanDetail, colors: SectionCard.night, route: .allCollections(.ramadan))
+                        SectionCard(title: "الإصدارات", detail: releasesDetail, colors: SectionCard.gold, route: .releases)
+                    }
                     TimelineView(.periodic(from: .now, by: 300)) { context in
                         SuggestionsSection(moment: ListeningMoment(date: context.date))
-                    }
-                    VStack(spacing: 12) {
-                        SectionCard(title: "الفروض", detail: fardDetail, image: "DoorFard", route: .allCollections(.fard))
-                        SectionCard(title: "التراويح", detail: ramadanDetail, image: "DoorRamadan", route: .allCollections(.ramadan))
-                        SectionCard(title: "الإصدارات", detail: releasesDetail, image: nil, route: .releases)
                     }
                     NafahatSection()
                     NavigationLink(value: Route.surahs) {
@@ -85,13 +85,13 @@ private struct ProfileHeader: View {
             Image("Portrait")
                 .resizable()
                 .scaledToFill()
-                .frame(width: 104, height: 104, alignment: .top)
+                .frame(width: 76, height: 76, alignment: .top)
                 .clipShape(.circle)
                 .padding(3)
                 .overlay(Circle().strokeBorder(Theme.tint, lineWidth: 1.5))
                 .accessibilityHidden(true)
             Text("الشيخ ناصر القطامي")
-                .font(.title3.bold())
+                .font(.headline)
             if let years = app.index.yearRange {
                 Text("\(ArabicText.count(app.index.trackCount, .recitation)) · من \(ArabicText.digits(years.lowerBound)) إلى \(ArabicText.digits(years.upperBound))هـ")
                     .font(.footnote)
@@ -277,42 +277,37 @@ private struct NafahatSection: View {
 }
 
 /// A full-width rectangle that opens one part of the library: الفروض، التراويح، الإصدارات.
+/// Calm two-colour gradients instead of photos: dawn for the prayers, night for Ramadan, gold for releases.
 private struct SectionCard: View {
     let title: String
     let detail: String
-    let image: String?
+    let colors: [Color]
     let route: Route
+
+    static let dawn = [Color(red: 0.80, green: 0.53, blue: 0.38), Color(red: 0.33, green: 0.45, blue: 0.60)]
+    static let night = [Color(red: 0.16, green: 0.22, blue: 0.38), Color(red: 0.05, green: 0.08, blue: 0.16)]
+    static let gold = [Color(red: 0.74, green: 0.56, blue: 0.27), Color(red: 0.42, green: 0.30, blue: 0.13)]
 
     var body: some View {
         NavigationLink(value: route) {
-            ZStack(alignment: .bottom) {
-                if let image {
-                    Image(image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 136)
-                        .clipped()
-                    LinearGradient(colors: [.black.opacity(0.75), .black.opacity(0.1)], startPoint: .bottom, endPoint: .top)
-                } else {
-                    Theme.cover
+            HStack(alignment: .lastTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.naskh(32, relativeTo: .largeTitle))
+                    Text(detail).font(.subheadline).opacity(0.85)
                 }
-                HStack(alignment: .lastTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.naskh(34, relativeTo: .largeTitle))
-                        Text(detail).font(.subheadline).opacity(0.85)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.forward")
-                        .font(.headline)
-                        .opacity(0.7)
-                        .accessibilityHidden(true)
-                }
-                .foregroundStyle(image == nil ? AnyShapeStyle(Theme.tint) : AnyShapeStyle(.white))
-                .padding(20)
+                Spacer()
+                Image(systemName: "chevron.forward")
+                    .font(.headline)
+                    .opacity(0.7)
+                    .accessibilityHidden(true)
             }
-            .frame(height: 136)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+            .foregroundStyle(.white)
+            .padding(20)
+            .frame(maxWidth: .infinity, minHeight: 104, alignment: .bottom)
+            .background(
+                LinearGradient(colors: colors, startPoint: .topTrailing, endPoint: .bottomLeading),
+                in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+            )
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
