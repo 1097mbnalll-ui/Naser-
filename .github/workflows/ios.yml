@@ -37,6 +37,44 @@ jobs:
             2>&1 | tee build.log | grep -E "error:|warning: .*(Sendable|actor|isolat)|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
 
+      - name: Screenshots on the simulator
+        run: |
+          set -x
+          DEVICE=$(xcrun simctl list devices available | grep -E "iPhone 17 Pro \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          [ -z "$DEVICE" ] && DEVICE=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcodebuild build -project NabaAzim.xcodeproj -scheme NabaAzim \
+            -destination "id=$DEVICE" -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          APP=build/Build/Products/Debug-iphonesimulator/NabaAzim.app
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryLevel 100 --cellularBars 4
+          mkdir -p shots
+          shoot() { # name appearance args...
+            name=$1; look=$2; shift 2
+            xcrun simctl ui "$DEVICE" appearance "$look"
+            xcrun simctl terminate "$DEVICE" com.example.nabaazim || true
+            xcrun simctl launch "$DEVICE" com.example.nabaazim "$@"
+            sleep 9
+            xcrun simctl io "$DEVICE" screenshot "shots/$name.png"
+          }
+          shoot 1-home-light light
+          shoot 2-home-dark dark
+          shoot 3-nowplaying-light light -demo nowPlaying
+          shoot 4-nowplaying-dark dark -demo nowPlaying
+          shoot 5-nafahat dark -demo nafahat
+          shoot 6-search light -demo search
+          shoot 7-library light -demo library
+          ls -la shots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: ignore
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4

@@ -37,6 +37,30 @@ struct RootView: View {
         .fullScreenCover(isPresented: $app.isShowingNafahat) {
             NafahatView()
         }
-        .onAppear { player.attach(context: context, downloads: downloads) }
+        .onAppear {
+            player.attach(context: context, downloads: downloads)
+            #if DEBUG
+            runScreenshotDemo()
+            #endif
+        }
     }
+
+    #if DEBUG
+    /// For automated screenshots on CI: `-demo nowPlaying`, `-demo nafahat`, `-demo search`, `-demo library`.
+    private func runScreenshotDemo() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-demo"), i + 1 < args.count else { return }
+        switch args[i + 1] {
+        case "nowPlaying":
+            if let ref = app.index.ref(trackID: "r1444.n07") {
+                player.play(TrackRef(track: ref.track, collection: ref.collection, startAt: 1450), resume: false)
+                app.isShowingNowPlaying = true
+            }
+        case "nafahat": app.isShowingNafahat = true
+        case "search": tab = .search
+        case "library": tab = .library
+        default: break
+        }
+    }
+    #endif
 }
