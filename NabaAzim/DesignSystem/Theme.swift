@@ -3,7 +3,7 @@ import SwiftUI
 /// Colours and fonts. Colours live in the asset catalog with a light and a dark value each.
 enum Theme {
     /// The single accent: bronze in light mode, soft gold in dark mode.
-    static let tint = Color.accentColor
+    static let tint = Color("AccentColor")
     static let background = Color("Background")
     /// Warm surface behind typographic covers.
     static let cover = Color("Cover")

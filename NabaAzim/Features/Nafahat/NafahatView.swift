@@ -69,9 +69,8 @@ struct NafahatView: View {
         ScrollView(.vertical) {
             LazyVStack(spacing: 0) {
                 ForEach(Array(app.nafahat.enumerated()), id: \.element.id) { i, n in
-                    NafhaPage(nafha: n, index: i, total: app.nafahat.count, clips: clips) {
-                        listenToFull(n)
-                    }
+                    NafhaPage(nafha: n, index: i, total: app.nafahat.count, clips: clips,
+                              close: { dismiss() }, listenToFull: { listenToFull(n) })
                     .containerRelativeFrame([.horizontal, .vertical])
                     .id(n.id)
                 }
@@ -83,15 +82,6 @@ struct NafahatView: View {
         .scrollIndicators(.hidden)
         .ignoresSafeArea()
         .background(Color(red: 0.05, green: 0.045, blue: 0.035))
-        .overlay(alignment: .topLeading) {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .padding(.horizontal, 20)
-            .accessibilityLabel("إغلاق")
-        }
         .environment(\.colorScheme, .dark)
         .onAppear {
             mainPlayer.pause()
@@ -117,6 +107,7 @@ private struct NafhaPage: View {
     let index: Int
     let total: Int
     let clips: NafhaPlayer
+    let close: () -> Void
     let listenToFull: () -> Void
 
     @Environment(\.modelContext) private var context
@@ -135,14 +126,21 @@ private struct NafhaPage: View {
 
             VStack(spacing: 0) {
                 HStack {
-                    Text("نفحات").font(.headline)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("نفحات").font(.headline)
+                        Text("\(ArabicText.digits(index + 1)) من \(ArabicText.digits(total))")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     Spacer()
-                    Text("\(ArabicText.digits(index + 1)) من \(ArabicText.digits(total))")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    Button(action: close) {
+                        Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel("إغلاق")
                 }
-                .padding(.leading, 72) // room for the close button
-                .padding(.trailing, 24)
-                .padding(.top, 62)
+                .padding(.horizontal, 24)
+                .padding(.top, 60)
 
                 Spacer()
 

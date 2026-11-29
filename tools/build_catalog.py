@@ -236,7 +236,8 @@ def build(html):
                 label = c[1]
                 chapters.append({
                     "start": int(c[0]),
-                    "title": re.sub(r"^سورة\s+", "", label).replace("دعاء", "الدعاء") if label.strip() == "دعاء" or label.startswith("سورة") else label,
+                    "title": (names[chapter_surah(label, matchers) - 1] if chapter_surah(label, matchers)
+                              else ("الدعاء" if "دعاء" in label else label)),
                     "surah": chapter_surah(label, matchers),
                     "approximate": len(c) > 2,
                 })
