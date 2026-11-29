@@ -1,0 +1,46 @@
+name: iOS build
+
+# Builds the app and runs the NabaKit tests on a Mac, on every push.
+# This is how the project gets compiled without a local Mac.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun simctl list runtimes | grep iOS || true
+
+      - name: NabaKit tests
+        working-directory: NabaKit
+        run: swift test 2>&1 | tail -80
+
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project NabaAzim.xcodeproj \
+            -scheme NabaAzim \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build.log | grep -E "error:|warning: .*(Sendable|actor|isolat)|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
