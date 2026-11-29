@@ -324,6 +324,35 @@ def build(html):
     return catalog, skipped
 
 
+def build_nafahat(reels, track_ids):
+    """«نفحات»: short clips with word timings and التفسير الميسر, from the site's reels.json."""
+    out = []
+    for r in reels:
+        if r.get("video"):
+            continue  # video clips are not part of the audio app
+        track_id = (r.get("key") or "").replace(":", ".")
+        out.append({
+            "id": r["k"],
+            "surah": r["surah"],
+            "range": r["range"],
+            "source": r.get("src", "").translate(AR_DIGITS),
+            "duration": round(float(r.get("dur") or 0), 2),
+            "audioURL": absolute(r.get("aud") or f"audio/reels/{r['k']}.mp3"),
+            "trackID": track_id if track_id in track_ids else None,
+            "offset": round(float(r.get("off") or 0), 2),
+            "added": r.get("add"),
+            "ayat": [{
+                "number": a["n"],
+                "start": a["t"],
+                "text": a["text"],
+                "words": a.get("w") or [],
+                "tafsir": a.get("tf") or "",
+            } for a in r["ay"]],
+        })
+    out.sort(key=lambda x: x.get("added") or "", reverse=True)
+    return out
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -336,6 +365,22 @@ def main():
     print(f"wrote {out}: {len(catalog['collections'])} collections, {n} tracks, skipped {len(skipped)}")
     for s in skipped:
         print("  skipped", s)
+
+    # نفحات live next to index.html on the site
+    src = sys.argv[1]
+    reels_src = re.sub(r"index\.html$", "reels.json", src)
+    try:
+        reels = json.loads(load_html(reels_src))
+    except Exception as e:  # noqa: BLE001 - optional data
+        print("no reels.json:", e)
+        return
+    ids = {t["id"] for c in catalog["collections"] for t in c["tracks"]}
+    nafahat = build_nafahat(reels, ids)
+    nout = os.path.join(os.path.dirname(out), "nafahat.json")
+    with open(nout, "w", encoding="utf-8") as f:
+        json.dump(nafahat, f, ensure_ascii=False, separators=(",", ":"))
+    linked = sum(1 for n in nafahat if n["trackID"])
+    print(f"wrote {nout}: {len(nafahat)} clips, {linked} linked to their full recitation")
 
 
 if __name__ == "__main__":

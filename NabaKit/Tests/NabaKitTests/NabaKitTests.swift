@@ -153,3 +153,33 @@ struct SearchTests {
         #expect(!SearchEngine.search("١٤٤٤", in: index).collections.isEmpty)
     }
 }
+
+@Suite("Nafahat")
+struct NafahatTests {
+    private let clips: [Nafha] = {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("NabaAzim/Resources/nafahat.json")
+        return try! Nafha.decodeList(from: Data(contentsOf: url))
+    }()
+
+    @Test func loadsAndLinksToFullRecitations() {
+        #expect(clips.count >= 40)
+        for c in clips {
+            if let id = c.trackID { #expect(index.ref(trackID: id) != nil, "\(c.id) → \(id)") }
+        }
+    }
+
+    @Test func wordTimingsMatchWords() {
+        for c in clips { for a in c.ayat {
+            #expect(a.words.count == a.text.split(separator: " ").count, "\(c.id) ayah \(a.number)")
+        } }
+    }
+
+    @Test func followsTime() throws {
+        let c = try #require(clips.first)
+        #expect(c.ayahIndex(at: 0) == 0)
+        if c.ayat.count > 1 { #expect(c.ayahIndex(at: c.ayat[1].start + 0.1) == 1) }
+        #expect(c.wordIndex(at: 0, inAyah: 0) == 0)
+    }
+}

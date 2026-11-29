@@ -10,6 +10,7 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>NotoNaskhArabic-Bold.ttf</string>
+		<string>KFGQPC-Hafs.otf</string>
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

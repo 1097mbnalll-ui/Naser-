@@ -21,6 +21,11 @@ extension Font {
     static func naskh(_ size: CGFloat, relativeTo style: Font.TextStyle = .title) -> Font {
         .custom("NotoNaskhArabic-Bold", size: size, relativeTo: style)
     }
+
+    /// The King Fahd Complex Uthmanic Hafs font, only for Quran text.
+    static func quran(_ size: CGFloat) -> Font {
+        .custom("KFGQPCUthmanicScriptHAFS", size: size, relativeTo: .title)
+    }
 }
 
 extension View {

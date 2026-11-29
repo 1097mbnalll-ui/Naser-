@@ -31,6 +31,7 @@ struct HomeView: View {
                         })
                     }
                     ReleasesSection()
+                    NafahatSection()
                     NavigationLink(value: Route.surahs) {
                         Text("تصفّح حسب السورة")
                             .font(.body.weight(.medium))
@@ -222,6 +223,41 @@ private struct ReleasesSection: View {
             }
             .scrollIndicators(.hidden)
             .padding(.horizontal, -Theme.horizontalMargin)
+        }
+    }
+}
+
+/// «نفحات»: today's clip as one quiet box; opens the full-screen clips.
+private struct NafahatSection: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if let n = app.nafhaOfTheDay {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("نفحات").font(.title3.bold())
+                    Spacer()
+                    Text(ArabicText.count(app.nafahat.count, .track)).font(.subheadline).foregroundStyle(Theme.secondaryText)
+                }
+                Button { app.isShowingNafahat = true } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(n.ayat.first?.text ?? "")
+                            .font(.quran(22))
+                            .lineSpacing(8)
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
+                            .foregroundStyle(.primary)
+                        Text("\(n.surah) \(n.range) · \(n.source)")
+                            .font(.caption)
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.cover, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("نفحة اليوم: \(n.surah) \(n.range)")
+            }
         }
     }
 }

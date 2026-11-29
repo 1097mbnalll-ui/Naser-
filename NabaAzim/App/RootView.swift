@@ -34,6 +34,9 @@ struct RootView: View {
         .sheet(isPresented: $app.isShowingNowPlaying) {
             NowPlayingView()
         }
+        .fullScreenCover(isPresented: $app.isShowingNafahat) {
+            NafahatView()
+        }
         .onAppear { player.attach(context: context, downloads: downloads) }
     }
 }

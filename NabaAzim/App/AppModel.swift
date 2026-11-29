@@ -7,7 +7,9 @@ import Observation
 @Observable
 final class AppModel {
     let index: CatalogIndex
+    let nafahat: [Nafha]
     var isShowingNowPlaying = false
+    var isShowingNafahat = false
 
     init() {
         guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json"),
@@ -18,6 +20,16 @@ final class AppModel {
             fatalError("catalog.json is missing or invalid in the app bundle")
         }
         self.index = index
+        nafahat = Bundle.main.url(forResource: "nafahat", withExtension: "json")
+            .flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? Nafha.decodeList(from: $0) } ?? []
+    }
+
+    /// One clip for today, the same all day.
+    var nafhaOfTheDay: Nafha? {
+        guard !nafahat.isEmpty else { return nil }
+        let day = Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0
+        return nafahat[day % nafahat.count]
     }
 }
 
