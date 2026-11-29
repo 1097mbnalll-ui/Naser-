@@ -1,0 +1,10 @@
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+build/
+# Swift Package Manager
+NabaKit/.build/
+NabaKit/.swiftpm/
+.DS_Store
+__pycache__/

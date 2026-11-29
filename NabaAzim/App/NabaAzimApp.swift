@@ -1,0 +1,37 @@
+import SwiftData
+import SwiftUI
+import UIKit
+
+@main
+struct NabaAzimApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var app = AppModel()
+    @State private var player = PlayerService()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(app)
+                .environment(player)
+                .environment(appDelegate.downloads)
+                // The app is Arabic only: keep it right-to-left even on a device set to another language.
+                .environment(\.layoutDirection, .rightToLeft)
+                .environment(\.locale, Locale(identifier: "ar"))
+                .tint(Theme.tint)
+        }
+        .modelContainer(for: [ListeningRecord.self, FavoriteTrack.self, Bookmark.self])
+    }
+}
+
+/// Only needed so background downloads can finish while the app is not running.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    @MainActor lazy var downloads = DownloadManager()
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        guard identifier == DownloadManager.sessionID else { completionHandler(); return }
+        MainActor.assumeIsolated {
+            downloads.backgroundCompletion = completionHandler
+        }
+    }
+}
