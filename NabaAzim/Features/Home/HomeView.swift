@@ -10,7 +10,8 @@ struct HomeView: View {
     @Query(sort: \ListeningRecord.updatedAt, order: .reverse) private var records: [ListeningRecord]
 
     var body: some View {
-        NavigationStack {
+        @Bindable var app = app
+        NavigationStack(path: $app.homePath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                     ProfileHeader()
@@ -20,17 +21,11 @@ struct HomeView: View {
                     TimelineView(.periodic(from: .now, by: 300)) { context in
                         SuggestionsSection(moment: ListeningMoment(date: context.date))
                     }
-                    VStack(alignment: .leading, spacing: 8) {
-                        SectionHeader(title: "الفروض", link: "الكل", route: .allCollections(.fard))
-                        YearRail(items: app.index.fardYears.map { .init(collection: $0, caption: fardCaption($0)) })
+                    VStack(spacing: 12) {
+                        SectionCard(title: "الفروض", detail: fardDetail, image: "DoorFard", route: .allCollections(.fard))
+                        SectionCard(title: "التراويح", detail: ramadanDetail, image: "DoorRamadan", route: .allCollections(.ramadan))
+                        SectionCard(title: "الإصدارات", detail: releasesDetail, image: nil, route: .releases)
                     }
-                    VStack(alignment: .leading, spacing: 8) {
-                        SectionHeader(title: "التراويح", link: "الكل", route: .allCollections(.ramadan))
-                        YearRail(items: app.index.ramadanYears.map {
-                            .init(collection: $0, caption: ArabicText.count($0.nightCount, .night))
-                        })
-                    }
-                    ReleasesSection()
                     NafahatSection()
                     NavigationLink(value: Route.surahs) {
                         Text("تصفّح حسب السورة")
@@ -52,6 +47,25 @@ struct HomeView: View {
             if let ref = app.index.ref(trackID: r.trackID) { return (r, ref) }
         }
         return nil
+    }
+
+    private var fardDetail: String {
+        let years = Set(app.index.fardYears.compactMap(\.year)).count
+        let prayers = app.index.fardYears.reduce(0) { $0 + $1.tracks.count }
+        return "\(ArabicText.count(years, .year)) · \(ArabicText.count(prayers, .prayer))"
+    }
+
+    private var ramadanDetail: String {
+        let years = Set(app.index.ramadanYears.compactMap(\.year)).count
+        let nights = app.index.ramadanYears.reduce(0) { $0 + $1.nightCount }
+        return "\(ArabicText.count(years, .year)) · \(ArabicText.count(nights, .night))"
+    }
+
+    private var releasesDetail: String {
+        let r = app.index.releases
+        let years = r.compactMap(\.year)
+        let span = years.min().map { lo in "من \(ArabicText.digits(lo)) إلى \(ArabicText.digits(years.max() ?? lo))هـ" }
+        return [ArabicText.count(r.count, .recitation), span].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// «١٣٥ صلاة», or «فجريات · ٦ صلوات» when a year has more than one upload.
@@ -259,5 +273,51 @@ private struct NafahatSection: View {
                 .accessibilityLabel("نفحة اليوم: \(n.surah) \(n.range)")
             }
         }
+    }
+}
+
+/// A full-width rectangle that opens one part of the library: الفروض، التراويح، الإصدارات.
+private struct SectionCard: View {
+    let title: String
+    let detail: String
+    let image: String?
+    let route: Route
+
+    var body: some View {
+        NavigationLink(value: route) {
+            ZStack(alignment: .bottom) {
+                if let image {
+                    Image(image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 136)
+                        .clipped()
+                    LinearGradient(colors: [.black.opacity(0.75), .black.opacity(0.1)], startPoint: .bottom, endPoint: .top)
+                } else {
+                    Theme.cover
+                }
+                HStack(alignment: .lastTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.naskh(34, relativeTo: .largeTitle))
+                        Text(detail).font(.subheadline).opacity(0.85)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.forward")
+                        .font(.headline)
+                        .opacity(0.7)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(image == nil ? AnyShapeStyle(Theme.tint) : AnyShapeStyle(.white))
+                .padding(20)
+            }
+            .frame(height: 136)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title)، \(detail)")
+        .accessibilityAddTraits(.isButton)
     }
 }

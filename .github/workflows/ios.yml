@@ -76,6 +76,8 @@ jobs:
           shoot 3-nowplaying-light light -demo nowPlaying
           shoot 4-nowplaying-dark dark -demo nowPlaying
           shoot 5-nafahat dark -demo nafahat
+          shoot 8-fard-years light -demo fard
+          shoot 9-ramadan-years dark -demo ramadan
           shoot 6-search light -demo search
           shoot 7-library light -demo library
           ls -la shots

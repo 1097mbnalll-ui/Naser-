@@ -189,3 +189,35 @@ struct AllCollectionsView: View {
         }
     }
 }
+
+/// «الإصدارات»: every album, newest year first, grouped by year.
+struct ReleasesListView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(PlayerService.self) private var player
+
+    var body: some View {
+        let releases = app.index.releases
+        let years = Array(Set(releases.compactMap(\.year))).sorted(by: >)
+        List {
+            ForEach(years, id: \.self) { y in
+                let items = releases.filter { $0.year == y }
+                Section {
+                    ForEach(items) { ref in
+                        Button { player.play(ref, queue: releases) } label: {
+                            TrackRow(ref: ref, detail: ref.collection.title)
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(Color.clear)
+                        .trackMenu(ref)
+                    }
+                } header: {
+                    Text(ArabicText.digits(y) + "هـ").font(.naskh(24, relativeTo: .title2)).foregroundStyle(.primary)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
+        .navigationTitle("الإصدارات")
+    }
+}

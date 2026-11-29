@@ -57,6 +57,8 @@ struct RootView: View {
                 app.isShowingNowPlaying = true
             }
         case "nafahat": app.isShowingNafahat = true
+        case "fard": app.homePath = [.allCollections(.fard)]
+        case "ramadan": app.homePath = [.allCollections(.ramadan)]
         case "search": tab = .search
         case "library": tab = .library
         default: break

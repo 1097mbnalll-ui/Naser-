@@ -152,6 +152,7 @@ struct RouteView: View {
         case .allCollections(let k): AllCollectionsView(kind: k)
         case .surah(let s): SurahView(surah: s)
         case .surahs: SurahListView()
+        case .releases: ReleasesListView()
         }
     }
 }

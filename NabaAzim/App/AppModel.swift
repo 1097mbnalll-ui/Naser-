@@ -10,6 +10,8 @@ final class AppModel {
     let nafahat: [Nafha]
     var isShowingNowPlaying = false
     var isShowingNafahat = false
+    /// The home tab's navigation stack, so a section card can open its years.
+    var homePath: [Route] = []
 
     init() {
         guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json"),
@@ -39,4 +41,5 @@ enum Route: Hashable {
     case allCollections(CatalogCollection.Kind)
     case surah(Int)
     case surahs
+    case releases
 }
