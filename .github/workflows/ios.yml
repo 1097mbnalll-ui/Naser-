@@ -2,9 +2,18 @@ name: iOS build
 
 # Builds the app and runs the NabaKit tests on a Mac, on every push.
 # This is how the project gets compiled without a local Mac.
+# Manual run ("Run workflow") with upload=true signs the app and uploads it to TestFlight.
+# Same repository secrets as the Tarjuman app (Settings → Secrets and variables → Actions):
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
+# Optional repository variable APP_BUNDLE_ID (default io.github.mbnalll.nabaazim).
 on:
   push:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload to TestFlight"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -41,6 +50,7 @@ jobs:
           grep -q "BUILD SUCCEEDED" build.log
 
       - name: Screenshots on the simulator
+        if: github.event_name == 'push'
         run: |
           set -x
           DEVICE=$(xcrun simctl list devices available | grep -E "iPhone 17 Pro \(" | head -1 | grep -oE "[0-9A-F-]{36}")
@@ -56,8 +66,8 @@ jobs:
           shoot() { # name appearance args...
             name=$1; look=$2; shift 2
             xcrun simctl ui "$DEVICE" appearance "$look"
-            xcrun simctl terminate "$DEVICE" com.example.nabaazim || true
-            xcrun simctl launch "$DEVICE" com.example.nabaazim "$@"
+            xcrun simctl terminate "$DEVICE" io.github.mbnalll.nabaazim || true
+            xcrun simctl launch "$DEVICE" io.github.mbnalll.nabaazim "$@"
             sleep 9
             xcrun simctl io "$DEVICE" screenshot "shots/$name.png"
           }
@@ -81,6 +91,55 @@ jobs:
           git commit -m "Screenshots from the simulator [skip ci]" || exit 0
           git pull --rebase origin "${GITHUB_REF_NAME}" || true
           git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Decide signing
+        id: mode
+        env:
+          HAS_KEY: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.upload }}" = "true" ] && [ "$HAS_KEY" = "true" ]; then
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "$HAS_KEY" != "true" ]; then
+              echo "::warning::TestFlight secrets are missing in this repository; nothing was uploaded."
+            fi
+          fi
+
+      - name: Archive & upload to TestFlight
+        if: steps.mode.outputs.upload == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+        run: |
+          set -euo pipefail
+          BUNDLE_ID="${BUNDLE_ID:-io.github.mbnalll.nabaazim}"
+          echo "Bundle ID: $BUNDLE_ID"
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          if printf '%s' "$ASC_KEY_P8" | grep -q "BEGIN PRIVATE KEY"; then
+            printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
+          else
+            printf '%s' "$ASC_KEY_P8" | base64 --decode > "$KEY_PATH"
+          fi
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH"
+                -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 100))
+
+          xcodebuild -project NabaAzim.xcodeproj -scheme NabaAzim -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/NabaAzim.xcarchive \
+            DEVELOPMENT_TEAM="$TEAM_ID" PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            "${AUTH[@]}" archive | tail -n 40
+
+          sed "s/__TEAM_ID__/$TEAM_ID/" Config/ExportOptions.plist > build/ExportOptions.plist
+          xcodebuild -exportArchive -archivePath build/NabaAzim.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
+            "${AUTH[@]}" | tail -n 40
+          rm -f "$KEY_PATH"
+          echo "### Uploaded build $BUILD_NUMBER of نبأ عظيم to App Store Connect" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload screenshots
         if: always()

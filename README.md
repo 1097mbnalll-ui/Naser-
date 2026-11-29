@@ -13,7 +13,7 @@
 1. افتح `NabaAzim.xcodeproj`.
 2. من **Signing & Capabilities**:
    - اختر فريقك (Team).
-   - غيّر **Bundle Identifier** من `com.example.nabaazim` إلى معرّف خاص بك.
+   - المعرّف (Bundle Identifier) هو `io.github.mbnalll.nabaazim`، بنفس نمط تطبيق «ترجمان».
 3. اختر محاكي آيفون (iOS 26.1 أو أحدث) واضغط ⌘R.
 
 **اختبارات المنطق:** من Xcode اختر مخطط `NabaKit` ثم ⌘U، أو من الطرفية:
@@ -45,6 +45,14 @@ tools/build_catalog.py  يبني catalog.json من بيانات الموقع
 git clone --depth 1 https://github.com/nasser-qatami/qatami /tmp/qatami
 python3 tools/build_catalog.py /tmp/qatami/index.html
 ```
+
+## الرفع إلى TestFlight
+
+بنفس طريقة تطبيق «ترجمان»:
+1. في App Store Connect: أنشئ تطبيقًا جديدًا باسم «نبأ عظيم» بالمعرّف `io.github.mbnalll.nabaazim`.
+2. في هذا المستودع على GitHub: Settings ← Secrets and variables ← Actions، وأضف الأسرار الأربعة نفسها الموجودة في مستودع `Sony`:
+   `APPLE_TEAM_ID`، `ASC_KEY_ID`، `ASC_ISSUER_ID`، `ASC_KEY_P8`.
+3. من تبويب Actions: اختر «iOS build» ثم «Run workflow» مع تفعيل «Upload to TestFlight».
 
 ## قبل النشر على App Store
 
