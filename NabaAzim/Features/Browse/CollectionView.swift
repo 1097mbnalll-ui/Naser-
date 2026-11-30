@@ -101,11 +101,13 @@ struct CollectionView: View {
 
     /// «حفظ العام»: downloads every recording of this year for listening without internet.
     @ViewBuilder private var saveYear: some View {
-        let ids = collection.tracks.map(\.id)
+        let ids = collection.tracks.filter { !$0.isYouTube }.map(\.id)
         let saved = ids.filter { downloads.downloaded.contains($0) }.count
         let inProgress = ids.filter { downloads.isDownloading($0) }.count
         Group {
-            if saved == ids.count {
+            if ids.isEmpty {
+                Text("تُشغَّل من يوتيوب، ولا تُحفظ للاستماع بدون إنترنت")
+            } else if saved == ids.count {
                 Text("محفوظ كاملًا للاستماع بدون إنترنت")
             } else if inProgress > 0 {
                 Button("يُنزَّل \(ArabicText.digits(saved)) من \(ArabicText.digits(ids.count)) · إيقاف") {
