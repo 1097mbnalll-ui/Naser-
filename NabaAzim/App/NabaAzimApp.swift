@@ -8,6 +8,7 @@ struct NabaAzimApp: App {
     @State private var app = AppModel()
     @State private var player = PlayerService()
     @State private var location = LocationStore()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         SiteChrome.apply()
@@ -16,6 +17,11 @@ struct NabaAzimApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // New recordings arrive from the site: check on launch and whenever the app comes back.
+                .task { await app.refreshCatalog() }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { Task { await app.refreshCatalog() } }
+                }
                 .environment(app)
                 .environment(player)
                 .environment(appDelegate.downloads)
