@@ -57,6 +57,15 @@ struct CatalogTests {
         for c in index.catalog.collections { for t in c.tracks { #expect(t.streamURL != nil, "\(t.id)") } }
     }
 
+    @Test func weekdayFromHijriDate() {
+        // Days the recordings' own captions name.
+        #expect(ArabicText.weekday(year: 1445, month: 5, day: 8) == "الأربعاء")
+        #expect(ArabicText.weekday(year: 1444, month: 12, day: 10) == "الأربعاء")
+        #expect(ArabicText.weekday(year: 1431, month: 6, day: 21) == "الجمعة")
+        #expect(ArabicText.weekday(year: 1438, month: 6, day: 13) == "الأحد")
+        #expect(ArabicText.weekday(year: 1440, month: 13, day: 1) == nil)
+    }
+
     @Test func formerYouTubeNightsPlayAsAudio() {
         let all = index.catalog.collections.flatMap(\.tracks)
         #expect(all.filter(\.isYouTube).isEmpty)
