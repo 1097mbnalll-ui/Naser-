@@ -57,13 +57,15 @@ struct CatalogTests {
         for c in index.catalog.collections { for t in c.tracks { #expect(t.streamURL != nil, "\(t.id)") } }
     }
 
-    @Test func youTubeTracksCarryTheirID() {
-        let yt = index.catalog.collections.flatMap(\.tracks).filter(\.isYouTube)
-        #expect(!yt.isEmpty)
-        for t in yt {
-            #expect(t.youtubeID?.count == 11, "\(t.id)")
-            #expect(t.url.contains(t.youtubeID ?? "-"), "\(t.id)")
-            #expect(t.isVideo != true, "\(t.id)")
+    @Test func formerYouTubeNightsPlayAsAudio() {
+        let all = index.catalog.collections.flatMap(\.tracks)
+        #expect(all.filter(\.isYouTube).isEmpty)
+        let audio = all.filter { $0.id.contains(".x") }
+        #expect(audio.count == 84)
+        for t in audio {
+            #expect(t.url.hasPrefix("https://github.com/1097mbnalll-ui/qatami/releases/download/ramadan-audio/"), "\(t.id)")
+            #expect(t.url.hasSuffix("/\(t.id).m4a"), "\(t.id)")
+            #expect(t.duration > 600, "\(t.id)")
         }
     }
 
