@@ -69,7 +69,7 @@ struct ShareCardSheet: View {
             .pickerStyle(.segmented)
             if let image {
                 ShareLink(item: image, preview: SharePreview(title, image: image)) {
-                    Text("مشاركة البطاقة").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                    Text("مشاركة البطاقة").font(.ui(.headline)).frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
