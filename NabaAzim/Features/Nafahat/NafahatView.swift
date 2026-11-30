@@ -128,13 +128,13 @@ private struct NafhaPage: View {
             VStack(spacing: 0) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("نفحات").font(.headline)
+                        Text("نفحات").font(.ui(.headline))
                         Text("\(ArabicText.digits(index + 1)) من \(ArabicText.digits(total))")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.ui(.footnote)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button(action: close) {
-                        Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
+                        Image(systemName: "xmark").font(.ui(.headline)).frame(width: 44, height: 44)
                     }
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
@@ -151,12 +151,12 @@ private struct NafhaPage: View {
                     .onTapGesture { clips.toggle() }
 
                 Text("\(nafha.surah) · \(ArabicText.digits(nafha.ayat[ayahIndex].number))")
-                    .font(.subheadline)
+                    .font(.ui(.subheadline))
                     .foregroundStyle(.secondary)
                     .padding(.top, 16)
 
                 Button("التفسير الميسر") { showTafsir = true }
-                    .font(.subheadline.weight(.medium))
+                    .font(.ui(.subheadline, .medium))
                     .foregroundStyle(Theme.tint)
                     .frame(minHeight: 44)
                     .padding(.top, 8)
@@ -228,7 +228,7 @@ private struct NafhaPage: View {
                     ShareLink("نص الآيات", item: shareText)
                 }
             }
-            .font(.subheadline.weight(.medium))
+            .font(.ui(.subheadline, .medium))
             .buttonStyle(.plain)
             .frame(minHeight: 44)
         }
@@ -247,17 +247,17 @@ private struct TafsirSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("التفسير الميسر").font(.headline).foregroundStyle(Theme.tint)
+                Text("التفسير الميسر").font(.ui(.headline)).foregroundStyle(Theme.tint)
                 ForEach(Array(nafha.ayat.enumerated()), id: \.offset) { i, a in
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\(nafha.surah) · \(ArabicText.digits(a.number))")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.ui(.subheadline, .semibold))
                             .foregroundStyle(i == ayahIndex ? Theme.tint : .secondary)
-                        Text(a.tafsir).font(.body).lineSpacing(6)
+                        Text(a.tafsir).font(.ui(.body)).lineSpacing(6)
                     }
                 }
                 Text("المصدر: التفسير الميسر، مجمع الملك فهد لطباعة المصحف الشريف.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.ui(.caption)).foregroundStyle(.secondary)
             }
             .padding(24)
         }
