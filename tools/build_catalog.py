@@ -227,7 +227,11 @@ def build(html):
         tracks = []
         for t in col.get("tracks", []):
             url = t.get("url", "")
-            if not url or "youtube" in url or "youtu.be" in url or not url.lower().split("?")[0].endswith(AUDIO_EXT):
+            yt = t.get("yt")
+            if yt:
+                # Exists only on YouTube: the app plays it in YouTube's embedded player.
+                url = f"https://www.youtube.com/watch?v={yt}"
+            elif not url or "youtube" in url or "youtu.be" in url or not url.lower().split("?")[0].endswith(AUDIO_EXT):
                 skipped.append(f"{col['id']}/{t['id']}: {url[:60]}")
                 continue
             raw = t.get("title", "")
@@ -268,7 +272,7 @@ def build(html):
                 p = part_of(raw)
                 if p:
                     item["part"] = p
-                item["subtitle"] = surah_text or clean_title(raw)
+                item["subtitle"] = surah_text or ("من يوتيوب" if yt and re.fullmatch(r"الليلة\s+[٠-٩0-9]+", raw.strip()) else clean_title(raw))
             elif prayer or date:
                 if prayer:
                     item["prayer"] = PRAYERS.get(prayer, prayer)
@@ -288,9 +292,11 @@ def build(html):
                 item["year"] = t["year"]
             if chapters:
                 item["chapters"] = chapters
-            if t.get("v"):
+            if yt:
+                item["youtubeID"] = yt
+            elif t.get("v"):
                 item["videoURL"] = t["v"]
-            if t.get("vid") or url.lower().endswith(".mp4"):
+            if not yt and (t.get("vid") or url.lower().endswith(".mp4")):
                 item["isVideo"] = True
             tracks.append(item)
 
