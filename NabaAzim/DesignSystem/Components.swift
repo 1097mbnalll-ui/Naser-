@@ -185,7 +185,9 @@ struct TrackContextMenu: ViewModifier {
                     try? context.save()
                 }
             }
-            if downloads.downloaded.contains(ref.track.id) {
+            if ref.track.isYouTube {
+                // YouTube recitations stream only.
+            } else if downloads.downloaded.contains(ref.track.id) {
                 Button("حذف التنزيل", role: .destructive) { downloads.remove(ref.track.id) }
             } else if downloads.isDownloading(ref.track.id) {
                 Button("إيقاف التنزيل") { downloads.cancel(ref.track.id) }
