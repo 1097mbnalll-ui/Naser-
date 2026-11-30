@@ -19,7 +19,12 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { WirdPanel() }
+                Section {
+                    PageHeader(title: "مكتبتي", subtitle: "كل اللي يخصك في مكان واحد. يُحفظ في هذا الجهاز.")
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    WirdPanel()
+                }
 
                 Section {
                     ForEach(playlists) { list in
@@ -28,7 +33,7 @@ struct LibraryView: View {
                                 Text(list.name)
                                 Spacer()
                                 Text(ArabicText.count(list.trackIDs.count, .recitation))
-                                    .font(.footnote).foregroundStyle(Theme.secondaryText)
+                                    .font(.ui(.footnote)).foregroundStyle(Theme.secondaryText)
                             }
                         }
                     }
@@ -44,10 +49,10 @@ struct LibraryView: View {
                 Section {
                     let refs = downloads.downloaded.compactMap { app.index.ref(trackID: $0) }
                     if refs.isEmpty {
-                        Text("التلاوات المنزّلة تعمل بدون إنترنت").font(.footnote).foregroundStyle(Theme.secondaryText)
+                        Text("التلاوات المنزّلة تعمل بدون إنترنت").font(.ui(.footnote)).foregroundStyle(Theme.secondaryText)
                     } else {
                         Text("\(ArabicText.count(refs.count, .recitation)) · \(ByteCountFormatter.string(fromByteCount: downloads.totalBytes, countStyle: .file))")
-                            .font(.footnote).foregroundStyle(Theme.secondaryText)
+                            .font(.ui(.footnote)).foregroundStyle(Theme.secondaryText)
                         ForEach(refs) { ref in row(ref, queue: refs) }
                             .onDelete { idx in idx.forEach { downloads.remove(refs[$0].track.id) } }
                     }
@@ -65,7 +70,8 @@ struct LibraryView: View {
                                 Button { player.play(ref) } label: {
                                     TrackRow(ref: ref, detail: "\(ArabicText.digits(r.playCount)) مرات")
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressableStyle())
+                                .trackListRow()
                                 .trackMenu(ref)
                             }
                         }
@@ -81,7 +87,8 @@ struct LibraryView: View {
                                 } label: {
                                     TrackRow(ref: ref, detail: "عند \(ArabicText.clock(b.time))")
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressableStyle())
+                                .trackListRow()
                             }
                         }
                         .onDelete { idx in idx.forEach { context.delete(bookmarks[$0]) }; try? context.save() }
@@ -94,8 +101,10 @@ struct LibraryView: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .background(Theme.background)
+            .siteBackground()
+            .siteNavigationBar()
             .navigationTitle("مكتبتي")
+            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Route.self) { RouteView(route: $0) }
             .alert("قائمة جديدة", isPresented: $askingForName) {
                 TextField("اسم القائمة", text: $newListName)
@@ -112,7 +121,7 @@ struct LibraryView: View {
     private func section(_ title: String, refs: [TrackRef], empty: String) -> some View {
         Section(title) {
             if refs.isEmpty {
-                Text(empty).font(.footnote).foregroundStyle(Theme.secondaryText)
+                Text(empty).font(.ui(.footnote)).foregroundStyle(Theme.secondaryText)
             } else {
                 ForEach(refs) { ref in row(ref, queue: refs) }
             }
@@ -123,7 +132,8 @@ struct LibraryView: View {
         Button { player.play(ref, queue: queue) } label: {
             TrackRow(ref: ref, detail: [ref.collection.title, ref.track.subtitle].compactMap { $0 }.joined(separator: " · "))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
+        .trackListRow()
         .trackMenu(ref)
     }
 }
@@ -147,18 +157,18 @@ struct WirdPanel: View {
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 0) {
                     Text(ArabicText.digits(today)).font(.naskh(26, relativeTo: .title2))
-                    Text("من \(ArabicText.digits(goal))").font(.caption2).foregroundStyle(Theme.secondaryText)
+                    Text("من \(ArabicText.digits(goal))").font(.ui(.caption2)).foregroundStyle(Theme.secondaryText)
                 }
             }
             .frame(width: 84, height: 84)
             .environment(\.layoutDirection, .leftToRight)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("وِردي اليوم").font(.headline).foregroundStyle(Theme.tint)
+                Text("وِردي اليوم").font(.ui(.headline)).foregroundStyle(Theme.tint)
                 Text(today >= goal ? "أتممت وردك اليوم، تقبّل الله." : "باقٍ \(ArabicText.count(goal - today, .minute)) على وردك.")
-                    .font(.subheadline)
+                    .font(.ui(.subheadline))
                 Text("أيام متتالية: \(ArabicText.digits(streak)) · مجموع استماعك: \(Wird.total(total))")
-                    .font(.caption).foregroundStyle(Theme.secondaryText)
+                    .font(.ui(.caption)).foregroundStyle(Theme.secondaryText)
             }
         }
         .padding(.vertical, 6)
@@ -182,12 +192,12 @@ struct PlaylistView: View {
             List {
                 HStack(spacing: 10) {
                     Button { if let f = refs.first { player.play(f, queue: refs, resume: false) } } label: {
-                        Label("تشغيل", systemImage: "play.fill").font(.headline).padding(.horizontal, 8)
+                        Label("تشغيل", systemImage: "play.fill").font(.ui(.headline)).padding(.horizontal, 8)
                     }
                     .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                     Button {
                         let s = refs.shuffled(); if let f = s.first { player.play(f, queue: s, resume: false) }
-                    } label: { Text("عشوائي").font(.headline).padding(.horizontal, 8) }
+                    } label: { Text("عشوائي").font(.ui(.headline)).padding(.horizontal, 8) }
                     .buttonStyle(.bordered).buttonBorderShape(.capsule)
                 }
                 .disabled(refs.isEmpty)
@@ -195,20 +205,22 @@ struct PlaylistView: View {
 
                 if refs.isEmpty {
                     Text("اضغط مطوّلًا على أي تلاوة واختر «إضافة إلى قائمة».")
-                        .font(.footnote).foregroundStyle(Theme.secondaryText)
+                        .font(.ui(.footnote)).foregroundStyle(Theme.secondaryText)
                 }
                 ForEach(refs) { ref in
                     Button { player.play(ref, queue: refs) } label: {
                         TrackRow(ref: ref, detail: ref.collection.title)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
+                    .trackListRow()
                 }
                 .onDelete { idx in list.trackIDs.remove(atOffsets: idx); try? context.save() }
                 .onMove { from, to in list.trackIDs.move(fromOffsets: from, toOffset: to); try? context.save() }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background(Theme.background)
+            .siteBackground()
+            .siteNavigationBar()
             .navigationTitle(list.name)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -233,7 +245,8 @@ struct PlaylistView: View {
     }
 }
 
-/// Settings. No in-app light/dark switch: Apple asks apps to follow the system appearance.
+/// Settings. The appearance follows the device unless the listener picks morning or evening,
+/// like the site's moon button.
 struct SettingsView: View {
     @Environment(DownloadManager.self) private var downloads
     @Environment(LocationStore.self) private var location
@@ -241,6 +254,7 @@ struct SettingsView: View {
     @AppStorage("allowCellularDownloads") private var allowCellular = true
     @AppStorage("wirdGoal") private var goal = 20
     @AppStorage("softStart") private var softStart = true
+    @AppStorage("appearance") private var appearance: Appearance = .system
     @State private var confirmDelete = false
     @State private var backupURL: URL?
     @State private var importing = false
@@ -275,8 +289,14 @@ struct SettingsView: View {
                 Toggle("التنزيل عبر بيانات الجوال", isOn: $allowCellular)
                 Button("حذف كل التنزيلات", role: .destructive) { confirmDelete = true }
                     .disabled(downloads.downloaded.isEmpty)
-            } header: { Text("التنزيل") } footer: {
-                Text("المظهر الفاتح والغامق يتبع إعداد جهازك.")
+            } header: { Text("التنزيل") }
+
+            Section("المظهر") {
+                Picker("الوضع", selection: $appearance) {
+                    Text("حسب الجهاز").tag(Appearance.system)
+                    Text("نهاري").tag(Appearance.light)
+                    Text("ليلي").tag(Appearance.dark)
+                }
             }
 
             Section {
@@ -286,7 +306,7 @@ struct SettingsView: View {
                     Button("تجهيز نسخة احتياطية") { backupURL = try? context.exportBackup(wirdGoal: goal) }
                 }
                 Button("استرجاع من نسخة") { importing = true }
-                if let importMessage { Text(importMessage).font(.footnote).foregroundStyle(Theme.secondaryText) }
+                if let importMessage { Text(importMessage).font(.ui(.footnote)).foregroundStyle(Theme.secondaryText) }
             } header: { Text("النسخة الاحتياطية") } footer: {
                 Text("تشمل المفضلة، والقوائم، والعلامات، ومواضع الاستماع، ووردك. احفظها في الملفات أو أرسلها لنفسك.")
             }
@@ -294,18 +314,19 @@ struct SettingsView: View {
             Section("المصادر") {
                 Link("موقع نبأ عظيم", destination: URL(string: "https://nasser-qatami.github.io/qatami/")!)
                 Text("التسجيلات مستضافة لدى مصادرها، ومنها أرشيف الإنترنت.")
-                    .font(.footnote).foregroundStyle(Theme.secondaryText)
+                    .font(.ui(.footnote)).foregroundStyle(Theme.secondaryText)
             }
 
             Section("الخصوصية") {
                 // App Store guideline 5.1.1: a privacy policy link inside the app. Replace with the real page before release.
                 Link("سياسة الخصوصية", destination: URL(string: "https://nasser-qatami.github.io/qatami/privacy")!)
                 Text("لا يجمع التطبيق أي بيانات شخصية. كل ما تحفظه يبقى على جهازك.")
-                    .font(.footnote).foregroundStyle(Theme.secondaryText)
+                    .font(.ui(.footnote)).foregroundStyle(Theme.secondaryText)
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Theme.background)
+        .siteBackground()
+            .siteNavigationBar()
         .navigationTitle("الإعدادات")
         .confirmationDialog("حذف كل التنزيلات؟", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("حذف", role: .destructive) { downloads.removeAll() }
