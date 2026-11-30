@@ -50,7 +50,8 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -o pipefail
-          gradle assembleRelease --stacktrace 2>&1 | tail -150
+          gradle assembleRelease 2>&1 | tee build.log | grep -E "^(e|w): |FAIL|What went wrong" || true
+          grep -q "BUILD SUCCESSFUL" build.log || { tail -40 build.log; exit 1; }
 
       - name: Check the APK exists
         run: |
