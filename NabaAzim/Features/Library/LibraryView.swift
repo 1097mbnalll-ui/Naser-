@@ -19,6 +19,30 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack {
             List {
+                libraryContent
+                    // The site's cards: pearl surface instead of the system's white cells.
+                    .listRowBackground(Theme.surface)
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .siteBackground()
+            .siteNavigationBar()
+            .navigationTitle("مكتبتي")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: Route.self) { RouteView(route: $0) }
+            .alert("قائمة جديدة", isPresented: $askingForName) {
+                TextField("اسم القائمة", text: $newListName)
+                Button("إنشاء") {
+                    let name = newListName.trimmingCharacters(in: .whitespaces)
+                    context.insert(Playlist(name: name.isEmpty ? "قائمتي \(ArabicText.digits(playlists.count + 1))" : name))
+                    try? context.save()
+                }
+                Button("إلغاء", role: .cancel) {}
+            }
+        }
+    }
+
+    @ViewBuilder private var libraryContent: some View {
                 Section {
                     PageHeader(title: "مكتبتي", subtitle: "كل اللي يخصك في مكان واحد. يُحفظ في هذا الجهاز.")
                         .listRowBackground(Color.clear)
@@ -98,24 +122,6 @@ struct LibraryView: View {
                 Section {
                     NavigationLink("الإعدادات") { SettingsView() }
                 }
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .siteBackground()
-            .siteNavigationBar()
-            .navigationTitle("مكتبتي")
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: Route.self) { RouteView(route: $0) }
-            .alert("قائمة جديدة", isPresented: $askingForName) {
-                TextField("اسم القائمة", text: $newListName)
-                Button("إنشاء") {
-                    let name = newListName.trimmingCharacters(in: .whitespaces)
-                    context.insert(Playlist(name: name.isEmpty ? "قائمتي \(ArabicText.digits(playlists.count + 1))" : name))
-                    try? context.save()
-                }
-                Button("إلغاء", role: .cancel) {}
-            }
-        }
     }
 
     private func section(_ title: String, refs: [TrackRef], empty: String) -> some View {
