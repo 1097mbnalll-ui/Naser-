@@ -109,7 +109,7 @@ object Catalog {
 
     fun collection(id: String): Collection? = collections.firstOrNull { it.id == id }
 
-    fun collections(section: Section): List<Collection> =
+    fun inSection(section: Section): List<Collection> =
         collections.filter { it.kind in section.kinds }.sortedByDescending { it.year ?: 0 }
 
     fun surahName(n: Int): String = surahNames.getOrNull(n - 1) ?: ""

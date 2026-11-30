@@ -29,7 +29,7 @@ import androidx.tv.material3.Text
 /** The years of one door: فروض ١٤٤٥هـ، فروض ١٤٤٤هـ… */
 @Composable
 fun YearsScreen(section: Section, open: (Screen) -> Unit) {
-    val list = remember(section) { Catalog.collections(section) }
+    val list = remember(section) { Catalog.inSection(section) }
     val first = remember { FocusRequester() }
     Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 36.dp)) {
         ScreenTitle(section.title, section.note)

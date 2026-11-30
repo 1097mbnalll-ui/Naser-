@@ -69,7 +69,7 @@ fun HomeScreen(playback: Playback, open: (Screen) -> Unit) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Section.entries.forEachIndexed { i, s ->
-                    val years = Catalog.collections(s).size
+                    val years = Catalog.inSection(s).size
                     Tile(
                         title = s.title,
                         note = s.note,
