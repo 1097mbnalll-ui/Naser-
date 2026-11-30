@@ -8,6 +8,9 @@ name: iOS build
 # Optional repository variable APP_BUNDLE_ID (default io.github.mbnalll.nabaazim).
 on:
   push:
+    paths-ignore:
+      - "android/**"
+      - ".github/workflows/android-tv.yml"
   workflow_dispatch:
     inputs:
       upload:

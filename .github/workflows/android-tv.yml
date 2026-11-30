@@ -1,0 +1,73 @@
+name: Android TV
+
+# Builds «نبأ عظيم» for Android TV and publishes the APK as the "tv-latest" release,
+# so it can be installed on a TV from one fixed link.
+# Optional repository secrets for a fixed signing key (so a new APK installs over the old one):
+#   TV_KEYSTORE_B64 (base64 of a .jks with alias "nabaazim"), TV_KEYSTORE_PASSWORD
+on:
+  push:
+    paths:
+      - "android/**"
+      - "NabaAzim/Resources/**"
+      - ".github/workflows/android-tv.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Copy the catalog, fonts and portrait from the iPhone app
+        run: android/sync-shared.sh
+
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.TV_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/tv.jks"
+            echo "TV_KEYSTORE_PATH=$RUNNER_TEMP/tv.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the APK
+        working-directory: android
+        env:
+          TV_KEYSTORE_PASSWORD: ${{ secrets.TV_KEYSTORE_PASSWORD }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -o pipefail
+          gradle assembleRelease --stacktrace 2>&1 | tail -150
+
+      - name: Check the APK exists
+        run: |
+          ls -la android/app/build/outputs/apk/release/
+          cp android/app/build/outputs/apk/release/app-release.apk nabaazim-tv.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nabaazim-tv
+          path: nabaazim-tv.apk
+
+      - name: Publish as the tv-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete tv-latest --cleanup-tag -y || true
+          gh release create tv-latest nabaazim-tv.apk \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "نبأ عظيم للتلفزيون" \
+            --notes "تطبيق نبأ عظيم لأجهزة أندرويد TV (بناء رقم ${{ github.run_number }})."

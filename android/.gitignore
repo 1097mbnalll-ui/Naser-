@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+# Copied from the iOS app by sync-shared.sh
+app/src/main/assets/
+app/src/main/res/font/
+app/src/main/res/drawable-nodpi/

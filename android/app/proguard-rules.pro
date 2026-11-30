@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses
+-keepclassmembers @kotlinx.serialization.Serializable class ** { *** Companion; *; }
+-keep,includedescriptorclasses class io.github.mbnalll.nabaazim.tv.**$$serializer { *; }
+-dontwarn org.slf4j.**
