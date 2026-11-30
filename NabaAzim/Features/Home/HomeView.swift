@@ -3,8 +3,9 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// «الرئيسية», laid out like the site's home: the brand and search on top, the sheikh in the
-/// mihrab arch, the photo doors to Ramadan and the prayers, the years as seals, then today.
+/// «الرئيسية»: the brand on one line, the sheikh in the mihrab arch, then one card for
+/// «الآن», one strip for the prayer and the daily wird, the sections, the years and what is new.
+/// Ramadan, «نفحات» and the surahs have their own tabs, so the home page does not repeat them.
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(PlayerService.self) private var player
@@ -15,28 +16,24 @@ struct HomeView: View {
         @Bindable var app = app
         NavigationStack(path: $app.homePath) {
             ScrollView {
-                VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+                VStack(alignment: .leading, spacing: 26) {
                     Hero()
-                    if player.current == nil, let last = lastUnfinished {
-                        ResumeCard(record: last.record, ref: last.ref)
+                    TimelineView(.periodic(from: .now, by: 300)) { context in
+                        NowCard(resume: player.current == nil ? lastUnfinished : nil,
+                                moment: ListeningMoment(date: context.date, prayers: location.times(on: context.date)))
                     }
-                    if let night = ramadanNight, !app.index.night(night).isEmpty {
-                        TonightRail(night: night)
-                    }
-                    VStack(spacing: 10) {
+                    TodayStrip()
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeader(title: "الأقسام")
                         HStack(spacing: 10) {
-                            PhotoDoor(kicker: "التراويح والقيام وأدعية الليالي", title: "ليالي رمضان",
-                                      meta: ramadanDetail, image: "DoorRamadan", focus: UnitPoint(x: 0.22, y: 0.3),
-                                      route: .allCollections(.ramadan))
-                            PhotoDoor(kicker: "الفجريات والمغربيات والعشائيات", title: "تلاوات الفروض",
-                                      meta: fardDetail, image: "DoorFard", focus: UnitPoint(x: 0.55, y: 0.4),
-                                      route: .allCollections(.fard))
+                            PhotoTile(title: "تلاوات الفروض", meta: fardDetail, image: "DoorFard",
+                                      focus: .trailing, route: .allCollections(.fard))
+                            PhotoTile(title: "المصحف المرتّل", meta: mushafDetail, image: "DoorRamadan",
+                                      focus: .leading, route: .allCollections(.mushaf))
                         }
                         HStack(spacing: 10) {
-                            ArchDoor(kicker: "مصاحف مرتّلة من رمضان", title: "المصحف", meta: mushafDetail,
-                                     route: .allCollections(.mushaf))
-                            ArchDoor(kicker: "تسجيلات مختارة", title: "الإصدارات", meta: releasesDetail,
-                                     route: .releases)
+                            MiniTile(title: "الإصدارات", meta: releasesDetail, route: .releases)
+                            MiniTile(title: "ليالي رمضان", meta: ramadanDetail, route: .allCollections(.ramadan))
                         }
                     }
                     if !yearItems.isEmpty {
@@ -45,20 +42,7 @@ struct HomeView: View {
                             YearRail(items: yearItems)
                         }
                     }
-                    VStack(spacing: 14) {
-                        PrayerPanel()
-                        WirdPanel().panelBox()
-                    }
                     if !newRefs.isEmpty { NewSection(refs: newRefs) }
-                    TimelineView(.periodic(from: .now, by: 300)) { context in
-                        SuggestionsSection(moment: ListeningMoment(date: context.date, prayers: location.times(on: context.date)))
-                    }
-                    NafahatSection()
-                    NavigationLink(value: Route.surahs) {
-                        Text("تصفّح حسب السورة")
-                    }
-                    .buttonStyle(OutlineButtonStyle())
-                    .frame(maxWidth: .infinity)
                     SiteFooter()
                 }
                 .padding(.horizontal, Theme.horizontalMargin)
@@ -78,22 +62,11 @@ struct HomeView: View {
             .sorted { ($0.year ?? 0) > ($1.year ?? 0) }
     }
 
-    private var lastUnfinished: (record: ListeningRecord, ref: TrackRef)? {
+    private var lastUnfinished: ResumePoint? {
         for r in records where !r.isFinished {
-            if let ref = app.index.ref(trackID: r.trackID) { return (r, ref) }
+            if let ref = app.index.ref(trackID: r.trackID) { return ResumePoint(record: r, ref: ref) }
         }
         return nil
-    }
-
-    /// Tonight's number while it is Ramadan (Umm al-Qura), else nil.
-    private var ramadanNight: Int? {
-        var hijri = Calendar(identifier: .islamicUmmAlQura)
-        hijri.timeZone = .current
-        let c = hijri.dateComponents([.month, .day], from: .now)
-        guard c.month == 9, let d = c.day else { return nil }
-        // After maghrib the night of the next day begins.
-        let maghrib = location.times().time(.maghrib)
-        return Date.now >= maghrib ? min(30, d + 1) : d
     }
 
     /// One seal per Hijri year: the Ramadan year if there is one, else that year's prayers.
@@ -114,15 +87,13 @@ struct HomeView: View {
     }
 
     private var fardDetail: String {
-        let years = Set(app.index.fardYears.compactMap(\.year)).count
         let prayers = app.index.fardYears.reduce(0) { $0 + $1.tracks.count }
-        return "\(ArabicText.count(prayers, .prayer)) · \(ArabicText.count(years, .year))"
+        return ArabicText.count(prayers, .prayer)
     }
 
     private var ramadanDetail: String {
         let years = Set(app.index.ramadanYears.compactMap(\.year)).count
-        let nights = app.index.ramadanYears.reduce(0) { $0 + $1.nightCount }
-        return "\(ArabicText.count(nights, .night)) · \(ArabicText.count(years, .year))"
+        return ArabicText.count(years, .year)
     }
 
     private var mushafDetail: String {
@@ -130,59 +101,41 @@ struct HomeView: View {
     }
 
     private var releasesDetail: String {
-        let r = app.index.releases
-        let years = r.compactMap(\.year)
-        let span = years.min().map { lo in "من \(ArabicText.digits(lo)) إلى \(ArabicText.digits(years.max() ?? lo))هـ" }
-        return [ArabicText.count(r.count, .recitation), span].compactMap { $0 }.joined(separator: " · ")
+        ArabicText.count(app.index.releases.count, .recitation)
     }
+}
+
+/// The last recording left unfinished.
+private struct ResumePoint {
+    let record: ListeningRecord
+    let ref: TrackRef
 }
 
 // MARK: - Header
 
-/// `header.top`: the round logo and «نَبَأٌ عَظِيم» in bronze Amiri, the moon button,
-/// and the search field under them, on frosted pearl with a gold hairline.
+/// The round logo and «نَبَأٌ عَظِيم» on one line, with search and the moon as small round buttons.
 private struct SiteHeader: View {
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var scheme
     @AppStorage("appearance") private var appearance: Appearance = .system
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                SiteLogo(size: 52)
-                Text("نَبَأٌ عَظِيم")
-                    .font(.display(30, relativeTo: .largeTitle))
-                    .foregroundStyle(Theme.bronze)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                Button {
-                    withAnimation { appearance = scheme == .dark ? .light : .dark }
-                } label: {
-                    Image(systemName: scheme == .dark ? "sun.max" : "moon")
-                        .font(.system(size: 19))
-                        .foregroundStyle(Theme.muted)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(scheme == .dark ? "الوضع الفاتح" : "الوضع الليلي")
+        HStack(spacing: 10) {
+            SiteLogo(size: 40)
+            Text("نَبَأٌ عَظِيم")
+                .font(.display(26, relativeTo: .title))
+                .foregroundStyle(Theme.bronze)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            roundButton(systemImage: "magnifyingglass", label: "بحث") { app.isShowingSearch = true }
+            roundButton(systemImage: scheme == .dark ? "sun.max" : "moon",
+                        label: scheme == .dark ? "الوضع الفاتح" : "الوضع الليلي") {
+                withAnimation { appearance = scheme == .dark ? .light : .dark }
             }
-            Button { app.isShowingSearch = true } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.accent)
-                    Text("ابحث باسم السورة أو السنة").font(.ui(.subheadline)).foregroundStyle(Theme.muted)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 14)
-                .frame(height: 44)
-                .background(Theme.surface, in: .capsule)
-                .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("بحث")
         }
         .padding(.horizontal, Theme.horizontalMargin)
-        .padding(.top, 4)
-        .padding(.bottom, 10)
+        .padding(.top, 2)
+        .padding(.bottom, 8)
         .background {
             Rectangle().fill(.ultraThinMaterial)
                 .overlay(Theme.surface.opacity(0.82))
@@ -195,7 +148,22 @@ private struct SiteHeader: View {
                 .opacity(0.7)
         }
     }
+
+    private func roundButton(systemImage: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 40, height: 40)
+                .background(Theme.surface, in: .circle)
+                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
 }
+
+// MARK: - Logo and hero
 
 /// The site's round emblem (its logo image), ringed in gold.
 struct SiteLogo: View {
@@ -339,74 +307,252 @@ private struct ArchStar: View {
     }
 }
 
-// MARK: - Doors
+// MARK: - «الآن»
 
-/// `.door.ph`: a photo inside an arch, sepia, a dark fade, and the section in pearl type.
-private struct PhotoDoor: View {
-    let kicker: String
+/// One card for the moment: finish what was left unfinished, or what suits this time
+/// (in Ramadan that is tonight's night across the years). Chips switch between the two.
+private struct NowCard: View {
+    let resume: ResumePoint?
+    let moment: ListeningMoment
+    @Environment(AppModel.self) private var app
+    @Environment(PlayerService.self) private var player
+    @State private var showSuggestions = false
+
+    var body: some View {
+        let s = SuggestionEngine.suggest(for: moment, in: app.index, limit: 3)
+        let suggesting = resume == nil || showSuggestions
+        if resume != nil || !s.items.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionHeader(title: "الآن", trailing: s.label)
+                VStack(alignment: .leading, spacing: 12) {
+                    if suggesting, let first = s.items.first {
+                        row(label: first.reason, title: first.title, detail: first.detail) {
+                            player.play(first.ref, queue: s.items.map(\.ref), resume: false)
+                        }
+                        .trackMenu(first.ref)
+                        ForEach(s.items.dropFirst()) { item in
+                            Divider().overlay(Theme.line)
+                            Button { player.play(item.ref, queue: s.items.map(\.ref), resume: false) } label: {
+                                HStack(spacing: 10) {
+                                    Diamond(size: 6)
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        Text(item.title).font(.display(17, relativeTo: .headline)).foregroundStyle(Theme.ink).lineLimit(1)
+                                        Text(item.detail).font(.ui(.caption)).foregroundStyle(Theme.muted).lineLimit(1)
+                                    }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(Theme.accent)
+                                }
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(PressableStyle())
+                            .trackMenu(item.ref)
+                        }
+                    } else if let resume {
+                        row(label: "أكمل الاستماع", title: title(of: resume.ref),
+                            detail: ArabicText.remaining(seconds: Int(resume.record.remaining))) {
+                            player.play(resume.ref)
+                        }
+                        .trackMenu(resume.ref)
+                        ProgressView(value: resume.record.progress)
+                            .tint(Theme.accent)
+                            .environment(\.layoutDirection, .rightToLeft)
+                    }
+                    if resume != nil, !s.items.isEmpty {
+                        HStack(spacing: 8) {
+                            chip("أكمل", on: !suggesting) { showSuggestions = false }
+                            chip(s.label, on: suggesting) { showSuggestions = true }
+                        }
+                    }
+                }
+                .cardBox(cornerRadius: 20, padding: 14)
+            }
+        }
+    }
+
+    private func row(label: String, title: String, detail: String, play: @escaping () -> Void) -> some View {
+        Button(action: play) {
+            HStack(spacing: 12) {
+                ZStack {
+                    EightPointSeal(fill: Theme.gold, stroke: .clear)
+                    Image(systemName: "play.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.onGold)
+                }
+                .frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label).font(.ui(.caption, .bold)).foregroundStyle(Theme.accent)
+                    Text(title).font(.display(19, relativeTo: .headline)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(detail).font(.ui(.caption)).foregroundStyle(Theme.muted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("\(label): \(title)")
+    }
+
+    private func chip(_ text: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { action() } } label: {
+            Text(text)
+                .font(.ui(.caption, .bold))
+                .foregroundStyle(on ? Theme.bg : Theme.ink)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(on ? Theme.ink : Theme.sunk, in: .capsule)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func title(of ref: TrackRef) -> String {
+        [ref.track.night.map { "الليلة \(ArabicText.digits($0))" } ?? ref.track.title,
+         ref.year.map { "\(ref.collection.kind == .ramadan ? "رمضان " : "")\(ArabicText.digits($0))" }]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+// MARK: - Prayer and wird
+
+/// One strip: the next prayer with the time left, beside today's wird ring.
+/// Tapping the prayer side opens all of today's times.
+private struct TodayStrip: View {
+    @Environment(LocationStore.self) private var location
+    @Query private var days: [DailyListening]
+    @AppStorage("wirdGoal") private var goal = 20
+    @State private var showTimes = false
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { ctx in
+            let times = location.times(on: ctx.date)
+            let next = times.next(after: ctx.date)
+            let nextTime = next.map { times.time($0) }
+                ?? location.times(on: ctx.date.addingTimeInterval(86_400)).time(.fajr)
+            let nextName = next?.arabic ?? PrayerTimes.Prayer.fajr.arabic
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    Button { withAnimation(.snappy) { showTimes.toggle() } } label: {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("\(nextName) بعد").font(.ui(.caption, .medium)).foregroundStyle(Theme.muted)
+                            Text(left(until: nextTime, from: ctx.date))
+                                .font(.display(21, relativeTo: .title3)).foregroundStyle(Theme.ink)
+                            HStack(spacing: 4) {
+                                Text("\(ArabicText.clockTime(nextTime)) · \(location.coordinate.name)")
+                                Image(systemName: showTimes ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold))
+                            }
+                            .font(.ui(.caption, .bold)).foregroundStyle(Theme.accent)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(nextName) بعد \(left(until: nextTime, from: ctx.date))، اضغط لعرض مواقيت اليوم")
+                    Rectangle().fill(Theme.line).frame(width: 1)
+                    wird
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                if showTimes {
+                    Rectangle().fill(Theme.line).frame(height: 1)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                        ForEach(PrayerTimes.Prayer.allCases, id: \.self) { p in
+                            let on = p == next
+                            VStack(spacing: 0) {
+                                Text(p.arabic).font(.ui(.caption, .medium))
+                                    .foregroundStyle(on ? Theme.onGold : Theme.muted)
+                                Text(ArabicText.clockTime(times.time(p)))
+                                    .font(.ui(.subheadline, .semibold))
+                                    .foregroundStyle(on ? Theme.onGold : Theme.ink)
+                                    .monospacedDigit()
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background {
+                                if on {
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.gold)
+                                } else {
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.sunk)
+                                }
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .transition(.opacity)
+                }
+            }
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+            .shadow(color: Theme.rgb(0x6E4F14, 0.08), radius: 15, y: 10)
+        }
+    }
+
+    private var wird: some View {
+        let byDay = Dictionary(days.map { ($0.day, $0.seconds) }, uniquingKeysWith: +)
+        let today = Int((byDay[Wird.dayKey(.now)] ?? 0) / 60)
+        return HStack(spacing: 10) {
+            ZStack {
+                Circle().stroke(Theme.sunk, lineWidth: 5)
+                Circle()
+                    .trim(from: 0, to: min(1, Double(today) / Double(max(goal, 1))))
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 42, height: 42)
+            .environment(\.layoutDirection, .leftToRight)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("وِردك اليوم").font(.ui(.caption, .medium)).foregroundStyle(Theme.muted)
+                Text(ArabicText.count(today, .minute)).font(.display(19, relativeTo: .headline)).foregroundStyle(Theme.ink)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(today >= goal ? "أتممته" : "من \(ArabicText.digits(goal))").font(.ui(.caption, .bold)).foregroundStyle(Theme.accent)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func left(until date: Date, from now: Date) -> String {
+        let minutes = max(1, Int(date.timeIntervalSince(now) / 60))
+        if minutes < 60 { return ArabicText.count(minutes, .minute) }
+        return ArabicText.shortDuration(seconds: minutes * 60)
+    }
+}
+
+// MARK: - Sections
+
+/// A photo card for a section: the picture, a dark fade, the name in pearl type.
+private struct PhotoTile: View {
     let title: String
     let meta: String
     let image: String
-    let focus: UnitPoint
+    let focus: Alignment
     let route: Route
-
-    private var doorFade: LinearGradient {
-        let stops: [Gradient.Stop] = [
-            Gradient.Stop(color: Theme.rgb(0x241706, 0.95), location: 0),
-            Gradient.Stop(color: Theme.rgb(0x241706, 0.66), location: 0.38),
-            Gradient.Stop(color: Theme.rgb(0x241706, 0.12), location: 0.72),
-            Gradient.Stop(color: Theme.rgb(0xB8923F, 0.16), location: 1),
-        ]
-        return LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
-    }
-
-    /// Which side of the photo stays in view (the site's `background-position`).
-    private var focusAlignment: Alignment {
-        focus.x < 0.4 ? .leading : focus.x > 0.6 ? .trailing : .center
-    }
 
     var body: some View {
         NavigationLink(value: route) {
-            ZStack(alignment: .bottom) {
+            ZStack(alignment: .bottomLeading) {
                 GeometryReader { geo in
                     Image(image)
                         .resizable()
                         .scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height, alignment: focusAlignment)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: focus)
                         .clipped()
                         .colorMultiply(Theme.rgb(0xF2DFC0))
-                        .saturation(0.8)
-                        .contrast(1.06)
+                        .saturation(0.85)
                 }
-                doorFade
-                VStack(spacing: 2) {
-                    Text(kicker)
+                LinearGradient(colors: [.clear, Theme.rgb(0x1E1406, 0.9)], startPoint: UnitPoint(x: 0.5, y: 0.35), endPoint: .bottom)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title)
+                        .font(.display(20, relativeTo: .headline))
+                        .foregroundStyle(Theme.rgb(0xFBF3DC))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Text(meta)
                         .font(.ui(.caption2, .semibold))
                         .foregroundStyle(Theme.rgb(0xEAD9A8))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                    Text(title)
-                        .font(.display(19, relativeTo: .headline))
-                        .foregroundStyle(Theme.rgb(0xFBF3DC))
-                        .shadow(color: .black.opacity(0.45), radius: 6, y: 2)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Rectangle().fill(Theme.rgb(0xE2C26F, 0.45)).frame(height: 1).padding(.horizontal, 12).padding(.vertical, 3)
-                    Text(meta)
-                        .font(.ui(.caption2))
-                        .foregroundStyle(Theme.rgb(0xEAD9A8, 0.8))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    GoPill().padding(.top, 6)
                 }
-                .padding(.horizontal, 8)
-                .padding(.bottom, 14)
+                .padding(12)
             }
-            .aspectRatio(3 / 4.6, contentMode: .fit)
-            .clipShape(ArchShape(topRadius: 90, bottomRadius: 14))
-            .overlay(ArchShape(topRadius: 90, bottomRadius: 14).stroke(Theme.gold, lineWidth: 1.5))
-            .overlay(alignment: .top) { DoorGem().padding(.top, 11) }
-            .shadow(color: Theme.rgb(0x241706, 0.3), radius: 14, y: 12)
+            .frame(height: 150)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.lineStrong.opacity(0.6), lineWidth: 1))
+            .shadow(color: Theme.rgb(0x241706, 0.22), radius: 12, y: 10)
         }
         .buttonStyle(PressableStyle())
         .frame(maxWidth: .infinity)
@@ -416,224 +562,41 @@ private struct PhotoDoor: View {
     }
 }
 
-/// `.door`: a pale-gold arch with a faint inner arch, the section name in gold type.
-private struct ArchDoor: View {
-    let kicker: String
+/// A small card for a section: a little gold arch and the name.
+private struct MiniTile: View {
     let title: String
     let meta: String
     let route: Route
 
     var body: some View {
         NavigationLink(value: route) {
-            VStack(spacing: 2) {
-                Text(kicker).font(.ui(.caption2, .semibold)).foregroundStyle(Theme.muted).lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text(title).font(.display(22, relativeTo: .title3)).goldFill().lineLimit(1)
-                Rectangle().fill(Theme.lineStrong.opacity(0.4)).frame(height: 1).padding(.horizontal, 14).padding(.vertical, 3)
-                Text(meta).font(.ui(.caption2)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.7)
-                GoPill().padding(.top, 6)
-            }
-            .padding(.horizontal, 8)
-            .padding(.top, 38)
-            .padding(.bottom, 14)
-            .frame(maxWidth: .infinity)
-            .background {
-                ZStack {
-                    ArchShape(topRadius: 90, bottomRadius: 14).fill(Theme.goldSoft)
-                    ArchShape(topRadius: 90, bottomRadius: 14)
-                        .fill(RadialGradient(colors: [Theme.rgb(0xE3C36A, 0.26), .clear], center: .top, startRadius: 0, endRadius: 140))
+            HStack(spacing: 10) {
+                ArchShape(bottomRadius: 5)
+                    .fill(Theme.brassSoft)
+                    .overlay(ArchShape(bottomRadius: 5).stroke(Theme.lineStrong, lineWidth: 1.5))
+                    .frame(width: 28, height: 32)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.display(18, relativeTo: .headline)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(meta).font(.ui(.caption2, .semibold)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
+                Spacer(minLength: 0)
             }
-            .overlay(ArchShape(topRadius: 90, bottomRadius: 14).stroke(Theme.lineStrong, lineWidth: 1))
-            .overlay(ArchShape(topRadius: 85, bottomRadius: 10).inset(by: 5).stroke(Theme.lineStrong.opacity(0.45), lineWidth: 1))
-            .overlay(alignment: .top) { DoorGem().padding(.top, 11) }
-            .shadow(color: Theme.rgb(0x6E4F14, 0.12), radius: 15, y: 14)
+            .padding(.horizontal, 12)
+            .frame(height: 60)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
         }
         .buttonStyle(PressableStyle())
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title)، \(meta)")
         .accessibilityAddTraits(.isButton)
     }
 }
 
-/// The small glowing lozenge at the top of every door.
-private struct DoorGem: View {
-    var body: some View {
-        Diamond(size: 7)
-            .background(Circle().fill(Theme.surface.opacity(0.75)).frame(width: 14, height: 14))
-            .shadow(color: Theme.rgb(0xD9B45E, 0.55), radius: 6)
-    }
-}
+// MARK: - New
 
-/// «استمع ‹» in a small gold capsule.
-private struct GoPill: View {
-    var body: some View {
-        Text("استمع ‹")
-            .font(.ui(.caption2, .bold))
-            .foregroundStyle(Theme.onGold)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
-            .background(Theme.gold, in: .capsule)
-            .shadow(color: Theme.rgb(0x6E4F14, 0.28), radius: 5, y: 4)
-    }
-}
-
-// MARK: - Resume, tonight, today
-
-/// `.resume`: «تابع من حيث توقفت» on pale gold, with the gold play button.
-private struct ResumeCard: View {
-    let record: ListeningRecord
-    let ref: TrackRef
-    @Environment(PlayerService.self) private var player
-
-    var body: some View {
-        Button { player.play(ref) } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(Theme.rgb(0x2B1F0E))
-                    .frame(width: 48, height: 48)
-                    .background(Theme.brightGold, in: .circle)
-                    .shadow(color: .black.opacity(0.25), radius: 8, y: 5)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("تابع من حيث توقفت · \(ArabicText.remaining(seconds: Int(record.remaining)))")
-                        .font(.ui(.caption)).foregroundStyle(Theme.muted)
-                    Text(title).font(.display(19, relativeTo: .headline)).foregroundStyle(Theme.ink).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .softBox()
-            .shadow(color: Theme.rgb(0x6E4F14, 0.08), radius: 15, y: 10)
-        }
-        .buttonStyle(PressableStyle())
-        .accessibilityLabel("تابع \(title)")
-    }
-
-    private var title: String {
-        [ref.track.night.map { "الليلة \(ArabicText.digits($0))" } ?? ref.track.title,
-         ref.year.map { "\(ref.collection.kind == .ramadan ? "رمضان " : "")\(ArabicText.digits($0))" }]
-            .compactMap { $0 }.joined(separator: " · ")
-    }
-}
-
-/// `.tonight`: in Ramadan, tonight's night across the years as dark arched cards.
-private struct TonightRail: View {
-    let night: Int
-    @Environment(AppModel.self) private var app
-    @Environment(PlayerService.self) private var player
-
-    var body: some View {
-        let refs = app.index.night(night).sorted { ($0.year ?? 0) > ($1.year ?? 0) }
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                SectionHeader(title: "الليلة \(ArabicText.digits(night)) من رمضان")
-                Button {
-                    if let f = refs.first { player.play(f, queue: refs, resume: false) }
-                } label: { Label("تشغيل الكل", systemImage: "play.fill") }
-                .buttonStyle(GoldButtonStyle())
-            }
-            Text("تلاوات الشيخ في هذه الليلة عبر السنين، جنب بعض.")
-                .font(.ui(.caption)).foregroundStyle(Theme.muted)
-            ScrollView(.horizontal) {
-                HStack(spacing: 12) {
-                    ForEach(refs) { ref in
-                        let on = player.current?.track.id == ref.track.id
-                        Button { player.play(ref, queue: refs, resume: false) } label: {
-                            VStack(spacing: 2) {
-                                Text(ref.year.map(ArabicText.digits) ?? "—")
-                                    .font(.display(32, relativeTo: .title))
-                                    .foregroundStyle(Theme.paleGoldText)
-                                Text(ref.track.subtitle ?? ref.track.title)
-                                    .font(.ui(.caption2))
-                                    .foregroundStyle(Theme.rgb(0xD9C79C))
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.center)
-                                    .frame(minHeight: 32, alignment: .top)
-                                Text(ArabicText.shortDuration(seconds: ref.track.duration))
-                                    .font(.ui(.caption2)).foregroundStyle(Theme.rgb(0xA8946A))
-                                Image(systemName: on && player.isPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(Theme.rgb(0x1A1209))
-                                    .frame(width: 42, height: 42)
-                                    .background(Theme.gold, in: .circle)
-                                    .shadow(color: .black.opacity(0.35), radius: 7, y: 6)
-                                    .padding(.top, 8)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.top, 30)
-                            .padding(.bottom, 14)
-                            .frame(width: 148)
-                            .background {
-                                ZStack {
-                                    ArchShape(topRadius: 80, bottomRadius: 18)
-                                        .fill(LinearGradient(colors: [Theme.rgb(0x2E2110), Theme.rgb(0x1A130B)], startPoint: .top, endPoint: .bottom))
-                                    ArchShape(topRadius: 80, bottomRadius: 18)
-                                        .fill(RadialGradient(colors: [Theme.rgb(0xE3C36A, 0.22), .clear], center: .top, startRadius: 0, endRadius: 110))
-                                }
-                            }
-                            .overlay(ArchShape(topRadius: 80, bottomRadius: 18)
-                                .stroke(on ? Theme.rgb(0xE3C36A) : Theme.rgb(0x8F6A22), lineWidth: on ? 2 : 1))
-                            .shadow(color: Theme.rgb(0x1E1408, 0.6), radius: 14, y: 14)
-                        }
-                        .buttonStyle(PressableStyle())
-                        .trackMenu(ref)
-                    }
-                }
-                .padding(.horizontal, Theme.horizontalMargin)
-                .padding(.vertical, 6)
-            }
-            .scrollIndicators(.hidden)
-            .padding(.horizontal, -Theme.horizontalMargin)
-        }
-    }
-}
-
-/// «مواقيت اليوم»: six tiles, the current prayer in gold, as the site's prayer panel.
-private struct PrayerPanel: View {
-    @Environment(LocationStore.self) private var location
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { ctx in
-            let times = location.times(on: ctx.date)
-            let next = times.next(after: ctx.date)
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    Diamond(size: 7)
-                    Text("مواقيت اليوم").font(.display(22, relativeTo: .title3)).foregroundStyle(Theme.ink)
-                    Spacer()
-                    Text(location.coordinate.name).font(.ui(.caption, .medium)).foregroundStyle(Theme.muted)
-                }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                    ForEach(PrayerTimes.Prayer.allCases, id: \.self) { p in
-                        let on = p == next
-                        VStack(spacing: 0) {
-                            Text(p.arabic).font(.ui(.caption, .medium))
-                                .foregroundStyle(on ? Theme.rgb(0xFFF3D2) : Theme.muted)
-                            Text(ArabicText.clockTime(times.time(p)))
-                                .font(.ui(.subheadline, .semibold))
-                                .foregroundStyle(on ? Theme.onGold : Theme.ink)
-                                .monospacedDigit()
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background {
-                            if on {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.gold)
-                            } else {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.sunk)
-                            }
-                        }
-                    }
-                }
-            }
-            .panelBox()
-        }
-    }
-}
-
-/// «الجديد»: recordings added since the app was last opened.
+/// «الجديد»: recordings added since the app was last opened, as a row of small cards.
 private struct NewSection: View {
     let refs: [TrackRef]
     @Environment(PlayerService.self) private var player
@@ -641,118 +604,49 @@ private struct NewSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "الجديد منذ آخر زيارة", trailing: ArabicText.count(refs.count, .recitation))
-            ForEach(refs.prefix(5)) { ref in
-                Button { player.play(ref, queue: refs) } label: {
-                    TrackRow(ref: ref, detail: ref.collection.title)
-                }
-                .buttonStyle(PressableStyle())
-                .trackMenu(ref)
-            }
-        }
-    }
-}
-
-/// «مقترح لهذا الوقت»: changes with the time of day, Fridays and Ramadan nights.
-private struct SuggestionsSection: View {
-    let moment: ListeningMoment
-    @Environment(AppModel.self) private var app
-    @Environment(PlayerService.self) private var player
-
-    var body: some View {
-        let s = SuggestionEngine.suggest(for: moment, in: app.index)
-        if !s.items.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionHeader(title: "مقترح لهذا الوقت", trailing: s.label)
-                ScrollView(.horizontal) {
-                    HStack(spacing: 10) {
-                        ForEach(Array(s.items.enumerated()), id: \.element.id) { i, item in
-                            Button {
-                                player.play(item.ref, queue: s.items.map(\.ref), resume: false)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(item.reason)
-                                        .font(.ui(.caption2, .semibold))
-                                        .foregroundStyle(i == 0 ? Theme.onGold : Theme.accent)
-                                        .padding(.horizontal, 9).padding(.vertical, 1)
-                                        .background {
-                                            if i == 0 { Capsule().fill(Theme.gold) } else { Capsule().fill(Theme.brassSoft) }
-                                        }
-                                    Text(item.title)
-                                        .font(.display(19, relativeTo: .title3))
-                                        .foregroundStyle(Theme.ink)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.leading)
-                                    Spacer(minLength: 0)
-                                    Text(item.detail).font(.ui(.caption)).foregroundStyle(Theme.muted)
-                                }
-                                .frame(width: 150, height: 116, alignment: .topLeading)
-                                .cardBox(cornerRadius: 18, padding: 14)
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(refs.prefix(12)) { ref in
+                        Button { player.play(ref, queue: refs) } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("جديد")
+                                    .font(.ui(.caption2, .heavy))
+                                    .foregroundStyle(Theme.onGold)
+                                    .padding(.horizontal, 7).padding(.vertical, 1)
+                                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 6))
+                                Text(ref.track.title)
+                                    .font(.display(17, relativeTo: .headline))
+                                    .foregroundStyle(Theme.ink)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                                Text(ref.collection.title).font(.ui(.caption2)).foregroundStyle(Theme.muted).lineLimit(1)
                             }
-                            .buttonStyle(PressableStyle())
-                            .trackMenu(item.ref)
+                            .frame(width: 140, height: 104, alignment: .topLeading)
+                            .cardBox(cornerRadius: 16, padding: 12)
                         }
+                        .buttonStyle(PressableStyle())
+                        .trackMenu(ref)
                     }
-                    .padding(.horizontal, Theme.horizontalMargin)
-                    .padding(.vertical, 8)
                 }
-                .scrollIndicators(.hidden)
-                .padding(.horizontal, -Theme.horizontalMargin)
+                .padding(.horizontal, Theme.horizontalMargin)
+                .padding(.vertical, 8)
             }
+            .scrollIndicators(.hidden)
+            .padding(.horizontal, -Theme.horizontalMargin)
         }
     }
 }
 
-/// «نفحات»: today's clip as a night card with the verse in the Mushaf font.
-private struct NafahatSection: View {
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        if let n = app.nafhaOfTheDay {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionHeader(title: "نفحة اليوم", trailing: ArabicText.count(app.nafahat.count, .track))
-                Button { app.isShowingNafahat = true } label: {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(n.ayat.first?.text ?? "")
-                            .font(.quran(22))
-                            .lineSpacing(8)
-                            .lineLimit(3)
-                            .multilineTextAlignment(.leading)
-                            .foregroundStyle(Theme.rgb(0xF6E6B8))
-                        HStack {
-                            Text("\(n.surah) \(n.range) · \(n.source)")
-                                .font(.ui(.caption))
-                                .foregroundStyle(Theme.rgb(0xCDB27A))
-                            Spacer()
-                            Text("شاهد النفحات ‹").font(.ui(.caption, .bold)).foregroundStyle(Theme.rgb(0x1A1209))
-                                .padding(.horizontal, 12).padding(.vertical, 4)
-                                .background(Theme.brightGold, in: .capsule)
-                        }
-                    }
-                    .padding(18)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        LinearGradient(colors: [Theme.rgb(0x2E2110), Theme.rgb(0x1A130B)], startPoint: .top, endPoint: .bottom),
-                        in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.rgb(0x8F6A22), lineWidth: 1))
-                    .shadow(color: Theme.rgb(0x1E1408, 0.5), radius: 14, y: 12)
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel("نفحة اليوم: \(n.surah) \(n.range)")
-            }
-        }
-    }
-}
-
-/// `footer`: the name in Amiri and the sources, centred.
+/// One quiet line at the foot of the page.
 private struct SiteFooter: View {
     var body: some View {
         VStack(spacing: 8) {
             OrnamentDivider()
-            Text("نَبَأٌ عَظِيم").font(.display(24, relativeTo: .title2)).goldFill()
-            Text("تلاوات الشيخ ناصر القطامي عبر السنين. التسجيلات مستضافة لدى مصادرها.")
-                .font(.ui(.caption)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+            Text("نَبَأٌ عَظِيم · تلاوات الشيخ ناصر القطامي. التسجيلات مستضافة لدى مصادرها.")
+                .font(.ui(.caption2)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 20)
+        .padding(.top, 4)
     }
 }
