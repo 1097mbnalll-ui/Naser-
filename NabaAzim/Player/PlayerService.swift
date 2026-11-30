@@ -33,7 +33,12 @@ final class PlayerService {
     private(set) var duration: Double = 0
     private(set) var chapterIndex: Int?
     private(set) var queue: [TrackRef] = []
-    var rate: Float = 1 { didSet { player.defaultRate = rate; if isPlaying { player.rate = rate }; updateNowPlaying() } }
+    var rate: Float = 1 {
+        didSet {
+            if isYouTube { youtube.setRate(rate); updateNowPlaying(); return }
+            player.defaultRate = rate; if isPlaying { player.rate = rate }; updateNowPlaying()
+        }
+    }
     var repeatsTrack = false
     private(set) var sleepTimer: SleepTimer?
     private(set) var failed = false
@@ -58,6 +63,10 @@ final class PlayerService {
     /// The underlying player, for the video view (AVKit draws the picture and picture-in-picture).
     var engine: AVPlayer { player }
 
+    /// YouTube-only recitations play in YouTube's embedded player instead of AVPlayer.
+    @ObservationIgnored let youtube: YouTubePlayer
+    var isYouTube: Bool { current?.track.isYouTube == true }
+
     /// The video address of the current recitation, if it was filmed.
     var videoURL: URL? {
         guard let t = current?.track else { return nil }
@@ -66,6 +75,7 @@ final class PlayerService {
     }
 
     init() {
+        youtube = YouTubePlayer()
         player.automaticallyWaitsToMinimizeStalling = true
         artwork = UIImage(named: "Portrait").map(Self.makeArtwork)
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
@@ -74,6 +84,14 @@ final class PlayerService {
         }
         observeSession()
         configureRemoteCommands()
+        youtube.onTime = { [weak self] t, d in self?.youTubeTick(t, d) }
+        youtube.onState = { [weak self] s in self?.youTubeState(s) }
+        youtube.onError = { [weak self] _ in
+            guard let self else { return }
+            self.failed = true
+            self.isPlaying = false
+            self.updateNowPlaying()
+        }
     }
 
     func attach(context: ModelContext, downloads: DownloadManager) {
@@ -92,6 +110,12 @@ final class PlayerService {
         configureSession()
         saveProgress(force: true)
 
+        if let id = ref.track.youtubeID {
+            playYouTube(ref, id: id, queue: queue, resume: resume)
+            return
+        }
+        if isYouTube { youtube.stop() }
+
         let url = downloads?.localURL(for: ref.track.id) ?? ref.track.streamURL
         guard let url else { return }
         current = ref
@@ -105,7 +129,7 @@ final class PlayerService {
         chapterIndex = ref.track.chapterIndex(at: time)
         if sleepTimer == .endOfChapter { sleepChapter = chapterIndex }
 
-        let item = AVPlayerItem(url: url)
+        let item = AVPlayerItem(asset: Self.audioAsset(url, for: ref.track))
         item.preferredForwardBufferDuration = 30
         player.replaceCurrentItem(with: item)
         observe(item)
@@ -122,6 +146,70 @@ final class PlayerService {
         fadeIn()
         updateNowPlaying()
         prefetchNext()
+    }
+
+    /// GitHub serves release files as application/octet-stream, and downloads are saved with an
+    /// `.audio` extension, so AVFoundation is told up front that an m4a recitation is MPEG-4 audio.
+    static func audioAsset(_ url: URL, for track: Track) -> AVURLAsset {
+        guard track.url.lowercased().hasSuffix(".m4a") else { return AVURLAsset(url: url) }
+        return AVURLAsset(url: url, options: [AVURLAssetOverrideMIMETypeKey: "audio/mp4"])
+    }
+
+    /// A YouTube-only recitation: AVPlayer stops and YouTube's player takes over.
+    private func playYouTube(_ ref: TrackRef, id: String, queue: [TrackRef], resume: Bool) {
+        fadeTask?.cancel()
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        current = ref
+        showsVideo = false
+        lastTick = nil
+        context?.countPlay(trackID: ref.track.id)
+        self.queue = queue.isEmpty ? [ref] : queue
+        failed = false
+        duration = Double(ref.track.duration)
+        var start = Double(ref.startAt)
+        if resume, ref.startAt == 0, let rec = context?.record(for: ref.track.id), !rec.isFinished, rec.position > 10 {
+            start = rec.position
+        }
+        time = start
+        chapterIndex = ref.track.chapterIndex(at: time)
+        if sleepTimer == .endOfChapter { sleepChapter = chapterIndex }
+        youtube.load(id: id, start: start, autoplay: true)
+        youtube.setRate(rate)
+        isPlaying = true
+        isBuffering = true
+        updateNowPlaying()
+    }
+
+    private func youTubeTick(_ seconds: Double, _ total: Double) {
+        guard isYouTube, seconds.isFinite else { return }
+        if isPlaying, !isBuffering, let last = lastTick {
+            let delta = seconds - last
+            if delta > 0, delta < 2 { pendingListen += delta / Double(max(rate, 0.5)) }
+        }
+        lastTick = seconds
+        if pendingListen >= 15 { flushListening() }
+        time = seconds
+        if total.isFinite, total > 0 { duration = total }
+        let newChapter = current?.track.chapterIndex(at: seconds)
+        if newChapter != chapterIndex {
+            chapterIndex = newChapter
+            updateNowPlaying()
+        }
+        checkSleepTimer()
+        saveProgress()
+    }
+
+    private func youTubeState(_ state: Int) {
+        guard isYouTube else { return }
+        switch state {
+        case 0: isBuffering = false; trackEnded()
+        case 1: isPlaying = true; isBuffering = false; failed = false
+        case 2: isPlaying = false; isBuffering = false; saveProgress(force: true)
+        case 3: isBuffering = true
+        default: break
+        }
+        updateNowPlaying()
     }
 
     /// «بداية هادئة»: the sound rises over a second and a half instead of starting at full volume.
@@ -141,9 +229,10 @@ final class PlayerService {
     /// Opens the connection to the next recitation early, so it starts without waiting.
     private func prefetchNext() {
         guard let cur = current, let pos = queue.firstIndex(of: cur), pos + 1 < queue.count,
+              !queue[pos + 1].track.isYouTube,
               downloads?.localURL(for: queue[pos + 1].track.id) == nil,
               let url = queue[pos + 1].track.streamURL else { return }
-        let asset = AVURLAsset(url: url)
+        let asset = Self.audioAsset(url, for: queue[pos + 1].track)
         Task.detached(priority: .utility) { _ = try? await asset.load(.isPlayable) }
     }
 
@@ -153,7 +242,7 @@ final class PlayerService {
         let target: URL? = on ? videoURL : (downloads?.localURL(for: ref.track.id) ?? ref.track.streamURL)
         guard let target else { return }
         let at = time, wasPlaying = isPlaying
-        let item = AVPlayerItem(url: target)
+        let item = on ? AVPlayerItem(url: target) : AVPlayerItem(asset: Self.audioAsset(target, for: ref.track))
         player.replaceCurrentItem(with: item)
         observe(item)
         player.seek(to: CMTime(seconds: at, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
@@ -166,6 +255,12 @@ final class PlayerService {
     func resumePlayback() {
         guard current != nil else { return }
         configureSession()
+        if isYouTube {
+            youtube.play()
+            isPlaying = true
+            updateNowPlaying()
+            return
+        }
         player.playImmediately(atRate: rate)
         isPlaying = true
         fadeIn()
@@ -173,7 +268,7 @@ final class PlayerService {
     }
 
     func pause() {
-        player.pause()
+        if isYouTube { youtube.pause() } else { player.pause() }
         isPlaying = false
         saveProgress(force: true)
         updateNowPlaying()
@@ -183,7 +278,12 @@ final class PlayerService {
         let t = min(max(0, seconds), max(0, duration - 1))
         time = t
         chapterIndex = current?.track.chapterIndex(at: t)
-        player.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        lastTick = nil
+        if isYouTube {
+            youtube.seek(to: t)
+        } else {
+            player.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
         updateNowPlaying()
     }
 
@@ -255,7 +355,8 @@ final class PlayerService {
     // MARK: Ticks and the end of a track
 
     private func tick(_ seconds: Double) {
-        guard current != nil, seconds.isFinite else { return }
+        // While YouTube plays, AVPlayer is idle and its clock must not overwrite YouTube's.
+        guard current != nil, !isYouTube, seconds.isFinite else { return }
         // «وردي اليوم»: count only time actually heard (not seeks), and only while playing.
         if isPlaying, player.timeControlStatus == .playing, let last = lastTick {
             let delta = seconds - last

@@ -25,6 +25,8 @@ struct MiniPlayerView: View {
                 }
                 Spacer(minLength: 4)
                 Button {
+                    // A YouTube recitation resumes on «يُشغَّل الآن», where its player is visible.
+                    if player.isYouTube, !player.isPlaying { app.isShowingNowPlaying = true }
                     player.togglePlay()
                 } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
