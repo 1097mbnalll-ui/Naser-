@@ -13,19 +13,26 @@ struct NowPlayingView: View {
     @State private var scrubbing: Double?
     @State private var marked = false
     @State private var showCard = false
+    /// YouTube recitations: «مرئي» shows the video large, «صوتي» keeps it small beside the portrait.
+    /// YouTube requires its player to stay on screen while it plays, so it is never hidden.
+    @AppStorage("youTubeCompact") private var youTubeCompact = false
 
     var body: some View {
         if let ref = player.current {
             ScrollView {
                 VStack(spacing: 22) {
-                    if player.videoURL != nil {
+                    if player.isYouTube {
+                        youTube(ref)
+                    } else if player.videoURL != nil {
                         Picker("طريقة العرض", selection: Binding(get: { player.showsVideo }, set: { player.setVideo($0) })) {
                             Text("صوت").tag(false)
                             Text("مرئي").tag(true)
                         }
                         .pickerStyle(.segmented)
                     }
-                    if player.showsVideo {
+                    if player.isYouTube {
+                        EmptyView()
+                    } else if player.showsVideo {
                         VideoSurface(player: player.engine)
                             .aspectRatio(16 / 9, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -55,9 +62,41 @@ struct NowPlayingView: View {
                     .presentationDetents([.large])
             }
             .sensoryFeedback(.selection, trigger: player.chapterIndex)
+            // The YouTube player may only play while it is visible.
+            .onDisappear { if player.isYouTube, player.isPlaying { player.pause() } }
         } else {
             ContentUnavailableView("لا توجد تلاوة", systemImage: "waveform", description: Text("اختر تلاوة لتبدأ"))
         }
+    }
+
+    /// A YouTube-only recitation: YouTube's own player, large («مرئي») or compact («صوتي»).
+    @ViewBuilder private func youTube(_ ref: TrackRef) -> some View {
+        Picker("طريقة العرض", selection: $youTubeCompact) {
+            Text("صوتي").tag(true)
+            Text("مرئي").tag(false)
+        }
+        .pickerStyle(.segmented)
+        if youTubeCompact {
+            HStack(alignment: .center, spacing: 16) {
+                YouTubeSurface(webView: player.youtube.webView)
+                    .frame(width: 200, height: 200)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                Image("Portrait")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 96, height: 96)
+                    .clipShape(.circle)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity)
+        } else {
+            YouTubeSurface(webView: player.youtube.webView)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        Text("من يوتيوب · يتوقف التشغيل عند إغلاق هذه الشاشة")
+            .font(.caption)
+            .foregroundStyle(Theme.secondaryText)
     }
 
     private func cover(_ ref: TrackRef) -> some View {
@@ -234,7 +273,9 @@ struct NowPlayingView: View {
                 .foregroundStyle(fav ? Theme.tint : Theme.secondaryText)
             Spacer()
             Group {
-                if downloads.downloaded.contains(ref.track.id) {
+                if ref.track.isYouTube {
+                    Text("يوتيوب")
+                } else if downloads.downloaded.contains(ref.track.id) {
                     Text("منزّلة")
                 } else if let p = downloads.progress[ref.track.id] {
                     Button("يُنزَّل \(ArabicText.digits(Int(p * 100)))٪") { downloads.cancel(ref.track.id) }
