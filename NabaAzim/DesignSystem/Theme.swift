@@ -46,19 +46,19 @@ enum Theme {
     /// --gold: the metallic fill of buttons, the tab lens and ornaments.
     static var gold: LinearGradient {
         LinearGradient(stops: [
-            .init(color: dynamic(0x6E4F14, 0x8F6A22), location: 0),
-            .init(color: dynamic(0xC9A24B, 0xE3C36A), location: 0.39),
-            .init(color: dynamic(0x8F6A22, 0xB8913A), location: 0.69),
-            .init(color: dynamic(0xB8913A, 0xF0D78C), location: 1),
+            Gradient.Stop(color: dynamic(0x6E4F14, 0x8F6A22), location: 0),
+            Gradient.Stop(color: dynamic(0xC9A24B, 0xE3C36A), location: 0.39),
+            Gradient.Stop(color: dynamic(0x8F6A22, 0xB8913A), location: 0.69),
+            Gradient.Stop(color: dynamic(0xB8913A, 0xF0D78C), location: 1),
         ], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
     /// --gold-text: the vertical sheen of large titles.
     static var goldText: LinearGradient {
         LinearGradient(stops: [
-            .init(color: dynamic(0xA07A2A, 0xF8E7B4), location: 0.12),
-            .init(color: dynamic(0x7E5C1A, 0xD9B45E), location: 0.55),
-            .init(color: dynamic(0x5C4210, 0xA9832F), location: 0.95),
+            Gradient.Stop(color: dynamic(0xA07A2A, 0xF8E7B4), location: 0.12),
+            Gradient.Stop(color: dynamic(0x7E5C1A, 0xD9B45E), location: 0.55),
+            Gradient.Stop(color: dynamic(0x5C4210, 0xA9832F), location: 0.95),
         ], startPoint: .top, endPoint: .bottom)
     }
 

@@ -135,11 +135,7 @@ struct YearRail: View {
                 }
             }
             .background(alignment: .top) {
-                LinearGradient(stops: [.init(color: Theme.rgb(0xB8923F, 0), location: 0),
-                                       .init(color: Theme.rgb(0xB8923F), location: 0.06),
-                                       .init(color: Theme.rgb(0xB8923F), location: 0.94),
-                                       .init(color: Theme.rgb(0xB8923F, 0), location: 1)],
-                               startPoint: .leading, endPoint: .trailing)
+                thread
                     .frame(height: 1)
                     .padding(.top, 40)
             }
@@ -148,6 +144,18 @@ struct YearRail: View {
         }
         .scrollIndicators(.hidden)
         .padding(.horizontal, -Theme.horizontalMargin)
+    }
+
+    /// The gold thread the seals hang on, fading at both ends.
+    private var thread: LinearGradient {
+        let gold = Theme.rgb(0xB8923F)
+        let stops: [Gradient.Stop] = [
+            Gradient.Stop(color: gold.opacity(0), location: 0),
+            Gradient.Stop(color: gold, location: 0.06),
+            Gradient.Stop(color: gold, location: 0.94),
+            Gradient.Stop(color: gold.opacity(0), location: 1),
+        ]
+        return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
     }
 
     private func countText(_ n: Int) -> String {
