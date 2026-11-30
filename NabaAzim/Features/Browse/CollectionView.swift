@@ -152,7 +152,7 @@ struct CollectionView: View {
                 .trackListRow()
             ForEach(items) { ref in
                 row(ref, number: ref.track.hijriDay.map(ArabicText.digits) ?? "", title: nil,
-                    detail: ref.track.subtitle, queue: items)
+                    detail: dayAndPrayer(ref), queue: items)
             }
         }
         let undated = visible.filter { $0.track.hijriMonth == nil }
@@ -160,6 +160,16 @@ struct CollectionView: View {
             if !dated.isEmpty { GroupHeader(title: "بلا تاريخ").trackListRow() }
             ForEach(undated) { ref in row(ref, number: nil, title: nil, detail: ref.track.subtitle, queue: undated) }
         }
+    }
+
+    /// «الجمعة · الفجر»: the weekday worked out from the Hijri date, then the prayer.
+    private func dayAndPrayer(_ ref: TrackRef) -> String? {
+        let t = ref.track
+        var parts: [String] = []
+        if let y = ref.year, let m = t.hijriMonth, let d = t.hijriDay,
+           let w = ArabicText.weekday(year: y, month: m, day: d) { parts.append(w) }
+        if let p = t.subtitle ?? t.prayer { parts.append(p) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     @ViewBuilder private var plain: some View {
