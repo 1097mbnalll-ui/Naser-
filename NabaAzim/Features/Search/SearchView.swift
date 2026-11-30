@@ -17,7 +17,8 @@ struct SearchView: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.background)
+            .siteBackground()
+            .siteNavigationBar()
             .navigationTitle("بحث")
             .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }
@@ -53,7 +54,7 @@ struct SearchView: View {
                         Text("سورة \(app.index.surahName(s))").font(.naskh(32, relativeTo: .largeTitle))
                         let refs = app.index.recitations(ofSurah: s)
                         Text("\(ArabicText.count(refs.count, .recitation)) من \(ArabicText.count(Set(refs.compactMap(\.year)).count, .year))")
-                            .font(.subheadline).foregroundStyle(Theme.secondaryText)
+                            .font(.ui(.subheadline)).foregroundStyle(Theme.secondaryText)
                     }
                     .padding(.vertical, 6)
                 }
