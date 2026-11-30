@@ -110,6 +110,20 @@ public enum ArabicText {
     public static let hijriMonths = ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة",
                                      "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"]
 
+    /// Index 0 = Sunday, matching `Calendar.component(.weekday) - 1`.
+    public static let weekdays = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
+
+    /// The weekday of a Hijri date by the Umm al-Qura calendar: (1445, 5, 8) → «الأربعاء».
+    /// A date recorded locally may differ by a day from Umm al-Qura; nil when the date is impossible.
+    public static func weekday(year: Int, month: Int, day: Int) -> String? {
+        guard (1...12).contains(month), (1...30).contains(day) else { return nil }
+        var cal = Calendar(identifier: .islamicUmmAlQura)
+        cal.timeZone = TimeZone(identifier: "Asia/Riyadh") ?? .gmt
+        guard let date = cal.date(from: DateComponents(year: year, month: month, day: day)),
+              cal.component(.day, from: date) == day else { return nil }
+        return weekdays[cal.component(.weekday, from: date) - 1]
+    }
+
     /// Ordinal night names for titles: 7 → «السابعة», 27 → «السابعة والعشرون».
     public static func ordinalFeminine(_ n: Int) -> String {
         let units = ["", "الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة"]
