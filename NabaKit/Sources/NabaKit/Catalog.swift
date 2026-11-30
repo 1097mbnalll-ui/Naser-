@@ -71,8 +71,12 @@ public struct Track: Codable, Sendable, Identifiable, Hashable {
     public var chapters: [Chapter]?
     public var videoURL: String?
     public var isVideo: Bool?
+    /// A recitation that exists only on YouTube. It plays in YouTube's own embedded player
+    /// (YouTube's terms do not allow taking the sound out), so it cannot be downloaded.
+    public var youtubeID: String?
 
     public var streamURL: URL? { URL(string: url) }
+    public var isYouTube: Bool { youtubeID != nil }
 
     /// The chapter that is playing at `time` seconds.
     public func chapterIndex(at time: Double) -> Int? {
