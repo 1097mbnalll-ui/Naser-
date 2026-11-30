@@ -12,6 +12,9 @@
 		<string>NotoNaskhArabic-Bold.ttf</string>
 		<string>KFGQPC-Hafs.otf</string>
 		<string>ArefRuqaa-Bold.ttf</string>
+		<string>Amiri-Regular.ttf</string>
+		<string>Amiri-Bold.ttf</string>
+		<string>Cairo-Variable.ttf</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>لحساب مواقيت الصلاة في مدينتك. يبقى موقعك على جهازك ولا يُرسل لأي جهة.</string>
