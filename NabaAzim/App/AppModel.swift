@@ -12,6 +12,10 @@ final class AppModel {
     var isShowingNafahat = false
     /// The home tab's navigation stack, so a section card can open its years.
     var homePath: [Route] = []
+    /// «الجديد منذ آخر زيارة»: recordings that were not in the catalog last time the app opened.
+    let newTrackIDs: Set<String>
+    /// A list someone shared, waiting for the listener to accept it.
+    var incomingList: (name: String, ids: [String])?
 
     init() {
         guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json"),
@@ -22,6 +26,13 @@ final class AppModel {
             fatalError("catalog.json is missing or invalid in the app bundle")
         }
         self.index = index
+        let all = index.allTrackIDs
+        if let known = UserDefaults.standard.stringArray(forKey: "knownTracks") {
+            newTrackIDs = all.subtracting(known)
+        } else {
+            newTrackIDs = [] // first launch: nothing is "new" yet
+        }
+        UserDefaults.standard.set(Array(all), forKey: "knownTracks")
         nafahat = Bundle.main.url(forResource: "nafahat", withExtension: "json")
             .flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? Nafha.decodeList(from: $0) } ?? []
@@ -42,4 +53,5 @@ enum Route: Hashable {
     case surah(Int)
     case surahs
     case releases
+    case playlist(UUID)
 }

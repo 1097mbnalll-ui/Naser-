@@ -7,6 +7,7 @@ struct NabaAzimApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var app = AppModel()
     @State private var player = PlayerService()
+    @State private var location = LocationStore()
 
     var body: some Scene {
         WindowGroup {
@@ -14,12 +15,13 @@ struct NabaAzimApp: App {
                 .environment(app)
                 .environment(player)
                 .environment(appDelegate.downloads)
+                .environment(location)
                 // The app is Arabic only: keep it right-to-left even on a device set to another language.
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "ar"))
                 .tint(Theme.tint)
         }
-        .modelContainer(for: [ListeningRecord.self, FavoriteTrack.self, Bookmark.self])
+        .modelContainer(for: [ListeningRecord.self, FavoriteTrack.self, Bookmark.self, DailyListening.self, Playlist.self])
     }
 }
 

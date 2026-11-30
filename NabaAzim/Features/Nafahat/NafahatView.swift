@@ -112,6 +112,7 @@ private struct NafhaPage: View {
 
     @Environment(\.modelContext) private var context
     @State private var showTafsir = false
+    @State private var showCard = false
     @State private var marked = false
 
     private var isActive: Bool { clips.current?.id == nafha.id }
@@ -167,6 +168,12 @@ private struct NafhaPage: View {
                     .padding(.bottom, 44)
             }
         }
+        .sheet(isPresented: $showCard) {
+            ShareCardSheet(title: "\(nafha.surah) \(nafha.range)", subtitle: nafha.source,
+                           ayah: nafha.ayat.prefix(2).map(\.text).joined(separator: " "))
+                .presentationDetents([.large])
+                .environment(\.colorScheme, .light)
+        }
         .sheet(isPresented: $showTafsir) {
             TafsirSheet(nafha: nafha, ayahIndex: ayahIndex)
                 .presentationDetents([.medium, .large])
@@ -216,7 +223,10 @@ private struct NafhaPage: View {
                 }
                 .disabled(nafha.trackID == nil)
                 Spacer()
-                ShareLink("مشاركة", item: shareText)
+                Menu("مشاركة") {
+                    Button("بطاقة مصمّمة") { showCard = true }
+                    ShareLink("نص الآيات", item: shareText)
+                }
             }
             .font(.subheadline.weight(.medium))
             .buttonStyle(.plain)

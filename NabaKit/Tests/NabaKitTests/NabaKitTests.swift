@@ -183,3 +183,58 @@ struct NafahatTests {
         #expect(c.wordIndex(at: 0, inAyah: 0) == 0)
     }
 }
+
+@Suite("Prayer times and wird")
+struct PrayerAndWirdTests {
+    private let riyadh = TimeZone(identifier: "Asia/Riyadh")!
+
+    private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date {
+        var c = DateComponents(); c.year = y; c.month = m; c.day = d; c.hour = h
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = riyadh
+        return cal.date(from: c)!
+    }
+
+    @Test func riyadhTimesAreInOrderAndPlausible() {
+        let p = PrayerTimes.compute(for: date(2026, 11, 30), at: .riyadh, timeZone: riyadh)
+        let order = [p.fajr, p.sunrise, p.dhuhr, p.asr, p.maghrib, p.isha]
+        #expect(order == order.sorted())
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = riyadh
+        func hm(_ d: Date) -> Int { cal.component(.hour, from: d) * 60 + cal.component(.minute, from: d) }
+        // Late November in Riyadh: Fajr ≈ 05:00, Dhuhr ≈ 11:40, Maghrib ≈ 17:05.
+        #expect((270...330).contains(hm(p.fajr)))
+        #expect((680...720).contains(hm(p.dhuhr)))
+        #expect((1005...1050).contains(hm(p.maghrib)))
+        #expect(hm(p.isha) - hm(p.maghrib) == 90)
+    }
+
+    @Test func ramadanIshaIsTwoHoursAfterMaghrib() {
+        let p = PrayerTimes.compute(for: date(2026, 11, 30), at: .riyadh, timeZone: riyadh, ramadan: true)
+        #expect(p.isha.timeIntervalSince(p.maghrib) == 7200)
+    }
+
+    @Test func momentUsesRealMaghrib() {
+        let p = PrayerTimes.compute(for: date(2026, 11, 30), at: .riyadh, timeZone: riyadh)
+        let justAfter = p.maghrib.addingTimeInterval(60)
+        #expect(ListeningMoment(date: justAfter, timeZone: riyadh, prayers: p).period == .afterMaghrib)
+        let afterIsha = p.isha.addingTimeInterval(600)
+        #expect(ListeningMoment(date: afterIsha, timeZone: riyadh, prayers: p).period == .afterIsha)
+    }
+
+    @Test func streakCountsDaysThatReachedTheGoal() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = riyadh
+        let today = date(2026, 11, 30)
+        let s: [String: Double] = [
+            Wird.dayKey(today, calendar: cal): 600,                                              // not yet
+            Wird.dayKey(cal.date(byAdding: .day, value: -1, to: today)!, calendar: cal): 1500,  // done
+            Wird.dayKey(cal.date(byAdding: .day, value: -2, to: today)!, calendar: cal): 1300,  // done
+            Wird.dayKey(cal.date(byAdding: .day, value: -3, to: today)!, calendar: cal): 100,   // broken
+        ]
+        #expect(Wird.streak(seconds: s, goalMinutes: 20, today: today, calendar: cal) == 2)
+    }
+
+    @Test func surahInfo() {
+        #expect(index.surahInfo(2) == "مدنية · ٢٨٦ آية")
+        #expect(index.surahInfo(18) == "مكية · ١١٠ آية")
+        #expect(index.surahInfo(1) == "مكية · ٧ آيات")
+    }
+}

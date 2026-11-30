@@ -37,6 +37,27 @@ struct RootView: View {
         .fullScreenCover(isPresented: $app.isShowingNafahat) {
             NafahatView()
         }
+        // A list someone shared: nabaazim://list?name=…&ids=…
+        .onOpenURL { url in
+            if let list = PlaylistLink.parse(url) {
+                app.incomingList = (list.name, list.ids.filter { app.index.ref(trackID: $0) != nil })
+            }
+        }
+        .alert("قائمة مشاركة", isPresented: Binding(get: { app.incomingList != nil }, set: { if !$0 { app.incomingList = nil } })) {
+            Button("إضافة إلى قوائمي") {
+                if let l = app.incomingList {
+                    context.insert(Playlist(name: l.name, trackIDs: l.ids))
+                    try? context.save()
+                    tab = .library
+                }
+                app.incomingList = nil
+            }
+            Button("إلغاء", role: .cancel) { app.incomingList = nil }
+        } message: {
+            if let l = app.incomingList {
+                Text("«\(l.name)» · \(ArabicText.count(l.ids.count, .recitation))")
+            }
+        }
         .onAppear {
             player.attach(context: context, downloads: downloads)
             #if DEBUG

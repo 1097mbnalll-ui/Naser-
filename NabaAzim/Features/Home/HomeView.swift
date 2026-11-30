@@ -7,6 +7,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(PlayerService.self) private var player
+    @Environment(LocationStore.self) private var location
     @Query(sort: \ListeningRecord.updatedAt, order: .reverse) private var records: [ListeningRecord]
 
     var body: some View {
@@ -14,18 +15,22 @@ struct HomeView: View {
         NavigationStack(path: $app.homePath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
-                    ProfileHeader()
-                    if player.current == nil, let last = lastUnfinished {
-                        ResumeRow(record: last.record, ref: last.ref)
+                    VStack(alignment: .leading, spacing: 14) {
+                        ProfileHeader()
+                        if player.current == nil, let last = lastUnfinished {
+                            ResumeRow(record: last.record, ref: last.ref)
+                        }
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            IconTile(title: "الفروض", detail: fardDetail, symbol: "sunrise.fill", route: .allCollections(.fard))
+                            IconTile(title: "التراويح", detail: ramadanDetail, symbol: "moon.stars.fill", route: .allCollections(.ramadan))
+                            IconTile(title: "المصحف", detail: mushafDetail, symbol: "book.fill", route: .allCollections(.mushaf))
+                            IconTile(title: "الإصدارات", detail: releasesDetail, symbol: "opticaldisc.fill", route: .releases)
+                        }
                     }
-                    VStack(spacing: 14) {
-                        BigButton(title: "تلاوات الفروض", detail: fardDetail, route: .allCollections(.fard))
-                        BigButton(title: "تلاوات التراويح", detail: ramadanDetail, route: .allCollections(.ramadan))
-                        BigButton(title: "المصحف المرتّل", detail: mushafDetail, route: .allCollections(.mushaf))
-                        BigButton(title: "الإصدارات", detail: releasesDetail, route: .releases)
-                    }
+                    TodayPanel()
+                    if !newRefs.isEmpty { NewSection(refs: newRefs) }
                     TimelineView(.periodic(from: .now, by: 300)) { context in
-                        SuggestionsSection(moment: ListeningMoment(date: context.date))
+                        SuggestionsSection(moment: ListeningMoment(date: context.date, prayers: location.times(on: context.date)))
                     }
                     NafahatSection()
                     NavigationLink(value: Route.surahs) {
@@ -37,10 +42,22 @@ struct HomeView: View {
                 .padding(.horizontal, Theme.horizontalMargin)
                 .padding(.bottom, 24)
             }
+            .background(alignment: .top) {
+                // A soft gold light behind the name; the rest of the page stays calm.
+                RadialGradient(colors: [Theme.tint.opacity(0.16), .clear], center: .topTrailing, startRadius: 10, endRadius: 360)
+                    .frame(height: 360)
+                    .ignoresSafeArea()
+            }
             .background(Theme.background)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }
+    }
+
+    /// «الجديد منذ آخر زيارة»
+    private var newRefs: [TrackRef] {
+        app.newTrackIDs.compactMap { app.index.ref(trackID: $0) }
+            .sorted { ($0.year ?? 0) > ($1.year ?? 0) }
     }
 
     private var lastUnfinished: (record: ListeningRecord, ref: TrackRef)? {
@@ -81,30 +98,136 @@ struct HomeView: View {
     }
 }
 
-/// The sheikh's photo, then his name large in Naskh, like a title page.
+/// The sheikh's photo beside his name in gold Ruqaa script.
 private struct ProfileHeader: View {
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        VStack(spacing: 6) {
+        HStack(spacing: 14) {
             Image("Portrait")
                 .resizable()
                 .scaledToFill()
-                .frame(width: 64, height: 64, alignment: .top)
+                .frame(width: 60, height: 60, alignment: .top)
                 .clipShape(.circle)
                 .padding(3)
                 .overlay(Circle().strokeBorder(Theme.tint, lineWidth: 1.5))
                 .accessibilityHidden(true)
-            Text("تلاوات فضيلة الشيخ")
-                .font(.subheadline)
-                .foregroundStyle(Theme.secondaryText)
-                .padding(.top, 4)
-            Text("ناصر القطامي")
-                .font(.naskh(44, relativeTo: .largeTitle))
-                .foregroundStyle(Theme.tint)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("تلاوات فضيلة الشيخ")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondaryText)
+                Text("ناصر القطامي")
+                    .font(.custom("ArefRuqaa-Bold", size: 40, relativeTo: .largeTitle))
+                    .foregroundStyle(LinearGradient(
+                        colors: scheme == .dark
+                            ? [Color(red: 0.95, green: 0.87, blue: 0.65), Color(red: 0.78, green: 0.60, blue: 0.30)]
+                            : [Color(red: 0.85, green: 0.69, blue: 0.42), Color(red: 0.60, green: 0.42, blue: 0.13)],
+                        startPoint: .top, endPoint: .bottom))
+            }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 8)
+        .padding(.top, 10)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// One of the four large icons: a symbol for the section, its name and what it holds.
+private struct IconTile: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    let route: Route
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        NavigationLink(value: route) {
+            VStack(alignment: .leading, spacing: 0) {
+                Image(systemName: symbol)
+                    .font(.system(size: 30, weight: .regular))
+                    .symbolRenderingMode(.hierarchical)
+                    .frame(height: 40)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 8)
+                Text(title).font(.naskh(24, relativeTo: .title2)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(detail).font(.caption).opacity(0.75).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(scheme == .dark ? Color(red: 0.92, green: 0.80, blue: 0.55) : Color(red: 0.98, green: 0.95, blue: 0.86))
+            .padding(16)
+            .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+            .background(
+                LinearGradient(colors: scheme == .dark
+                               ? [Color(red: 0.23, green: 0.17, blue: 0.09), Color(red: 0.11, green: 0.09, blue: 0.05)]
+                               : [Color(red: 0.64, green: 0.46, blue: 0.18), Color(red: 0.42, green: 0.29, blue: 0.11)],
+                               startPoint: .topTrailing, endPoint: .bottomLeading),
+                in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+            )
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title)، \(detail)")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// «اليوم»: the wird ring and the next prayer, side by side.
+private struct TodayPanel: View {
+    @Environment(LocationStore.self) private var location
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            WirdPanel()
+            Divider()
+            TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                let times = location.times(on: ctx.date)
+                let next = times.next(after: ctx.date)
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("الصلاة القادمة · \(location.coordinate.name)").font(.caption).foregroundStyle(Theme.secondaryText)
+                        if let next {
+                            Text("\(next.arabic) \(ArabicText.clockTime(times.time(next)))").font(.headline)
+                        } else {
+                            Text("الفجر غدًا").font(.headline)
+                        }
+                    }
+                    Spacer()
+                    Text(["الفجر", "الظهر", "العصر", "المغرب", "العشاء"].enumerated().map { i, n in
+                        let p: PrayerTimes.Prayer = [.fajr, .dhuhr, .asr, .maghrib, .isha][i]
+                        return "\(n) \(ArabicText.clockTime(times.time(p)).replacingOccurrences(of: " ص", with: "").replacingOccurrences(of: " م", with: ""))"
+                    }.joined(separator: "  "))
+                    .font(.caption2)
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.trailing)
+                }
+            }
+        }
+        .padding(16)
+        .softBox()
+    }
+}
+
+/// «الجديد»: recordings added since the app was last opened.
+private struct NewSection: View {
+    let refs: [TrackRef]
+    @Environment(PlayerService.self) private var player
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("الجديد منذ آخر زيارة").font(.title3.bold())
+                Spacer()
+                Text(ArabicText.count(refs.count, .recitation)).font(.subheadline).foregroundStyle(Theme.tint)
+            }
+            ForEach(refs.prefix(5)) { ref in
+                Button { player.play(ref, queue: refs) } label: {
+                    TrackRow(ref: ref, detail: ref.collection.title)
+                }
+                .buttonStyle(.plain)
+                .trackMenu(ref)
+            }
+        }
     }
 }
 
@@ -144,52 +267,6 @@ private struct ResumeRow: View {
     }
 }
 
-/// «أكمل من حيث توقفت»: the one strong, tinted element on the screen.
-private struct ResumeCard: View {
-    let record: ListeningRecord
-    let ref: TrackRef
-    @Environment(PlayerService.self) private var player
-
-    var body: some View {
-        Button {
-            player.play(ref)
-        } label: {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("أكمل من حيث توقفت").font(.footnote.weight(.medium)).opacity(0.85)
-                    Text(title).font(.headline)
-                    Text(subtitle).font(.subheadline).opacity(0.85)
-                    ProgressView(value: record.progress)
-                        .tint(.white)
-                        .padding(.top, 6)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "play.fill")
-                    .font(.title2)
-                    .foregroundStyle(Theme.tint)
-                    .frame(width: 56, height: 56)
-                    .background(.white, in: .circle)
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(.white)
-            .padding(18)
-            .background(Theme.tint, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("أكمل \(title)، \(subtitle)")
-    }
-
-    private var title: String {
-        [ref.track.title, ref.year.map { "\(ref.collection.kind == .ramadan ? "رمضان " : "")\(ArabicText.digits($0))" }]
-            .compactMap { $0 }.joined(separator: " · ")
-    }
-
-    private var subtitle: String {
-        let chapter = ref.track.chapterIndex(at: record.position).flatMap { ref.track.chapters?[$0].title }
-        return [chapter.map { "سورة \($0)" }, ArabicText.remaining(seconds: Int(record.remaining))]
-            .compactMap { $0 }.joined(separator: " · ")
-    }
-}
 
 /// «مقترح لهذا الوقت»: changes with the time of day, Fridays and Ramadan nights.
 private struct SuggestionsSection: View {
@@ -240,46 +317,6 @@ private struct SuggestionsSection: View {
     }
 }
 
-/// «الإصدارات»: square typographic covers with the album name.
-private struct ReleasesSection: View {
-    @Environment(AppModel.self) private var app
-    @Environment(PlayerService.self) private var player
-
-    var body: some View {
-        let releases = app.index.releases
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "الإصدارات", link: "الكل", route: .allCollections(.release))
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 14) {
-                    ForEach(Array(releases.enumerated()), id: \.element.id) { i, ref in
-                        Button { player.play(ref, queue: releases) } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(ref.track.title)
-                                    .font(.naskh(19, relativeTo: .title3))
-                                    .foregroundStyle(i % 3 == 0 ? Theme.tint : .primary)
-                                    .multilineTextAlignment(.leading)
-                                    .lineLimit(3)
-                                    .padding(14)
-                                    .frame(width: 140, height: 140, alignment: .bottomLeading)
-                                    .background(i % 3 == 0 ? Theme.cover : Theme.fill,
-                                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                Text([ref.year.map { ArabicText.digits($0) + "هـ" }, ArabicText.shortDuration(seconds: ref.track.duration)]
-                                        .compactMap { $0 }.joined(separator: " · "))
-                                    .font(.caption)
-                                    .foregroundStyle(Theme.secondaryText)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .trackMenu(ref)
-                    }
-                }
-                .padding(.horizontal, Theme.horizontalMargin)
-            }
-            .scrollIndicators(.hidden)
-            .padding(.horizontal, -Theme.horizontalMargin)
-        }
-    }
-}
 
 /// «نفحات»: today's clip as one quiet box; opens the full-screen clips.
 private struct NafahatSection: View {
@@ -316,79 +353,4 @@ private struct NafahatSection: View {
     }
 }
 
-/// A full-width rectangle that opens one part of the library: الفروض، التراويح، الإصدارات.
-/// Calm two-colour gradients instead of photos: dawn for the prayers, night for Ramadan, gold for releases.
-private struct SectionCard: View {
-    let title: String
-    let detail: String
-    let colors: [Color]
-    let route: Route
 
-    static let dawn = [Color(red: 0.80, green: 0.53, blue: 0.38), Color(red: 0.33, green: 0.45, blue: 0.60)]
-    static let night = [Color(red: 0.16, green: 0.22, blue: 0.38), Color(red: 0.05, green: 0.08, blue: 0.16)]
-    static let gold = [Color(red: 0.74, green: 0.56, blue: 0.27), Color(red: 0.42, green: 0.30, blue: 0.13)]
-
-    var body: some View {
-        NavigationLink(value: route) {
-            HStack(alignment: .lastTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.naskh(32, relativeTo: .largeTitle))
-                    Text(detail).font(.subheadline).opacity(0.85)
-                }
-                Spacer()
-                Image(systemName: "chevron.forward")
-                    .font(.headline)
-                    .opacity(0.7)
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(.white)
-            .padding(20)
-            .frame(maxWidth: .infinity, minHeight: 104, alignment: .bottom)
-            .background(
-                LinearGradient(colors: colors, startPoint: .topTrailing, endPoint: .bottomLeading),
-                in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
-            )
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title)، \(detail)")
-        .accessibilityAddTraits(.isButton)
-    }
-}
-
-/// One of the big, centred buttons on the home screen. All four share one colour,
-/// so the screen reads as a single calm menu.
-private struct BigButton: View {
-    let title: String
-    let detail: String
-    let route: Route
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        NavigationLink(value: route) {
-            VStack(spacing: 2) {
-                Text(title).font(.naskh(28, relativeTo: .title))
-                Text(detail).font(.footnote).opacity(0.75)
-            }
-            .foregroundStyle(scheme == .dark ? Color(red: 0.91, green: 0.79, blue: 0.54) : Color(red: 0.96, green: 0.91, blue: 0.78))
-            .frame(maxWidth: .infinity, minHeight: 92)
-            .background(
-                LinearGradient(colors: scheme == .dark
-                               ? [Color(red: 0.23, green: 0.17, blue: 0.09), Color(red: 0.13, green: 0.10, blue: 0.05)]
-                               : [Color(red: 0.55, green: 0.39, blue: 0.15), Color(red: 0.37, green: 0.25, blue: 0.10)],
-                               startPoint: .topTrailing, endPoint: .bottomLeading),
-                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(Color(red: 0.91, green: 0.79, blue: 0.54).opacity(0.2), lineWidth: 1)
-            )
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title)، \(detail)")
-        .accessibilityAddTraits(.isButton)
-    }
-}

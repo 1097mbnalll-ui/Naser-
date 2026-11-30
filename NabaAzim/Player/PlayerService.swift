@@ -37,6 +37,8 @@ final class PlayerService {
     var repeatsTrack = false
     private(set) var sleepTimer: SleepTimer?
     private(set) var failed = false
+    /// Showing the recorded video instead of audio only (when the recitation has one).
+    private(set) var showsVideo = false
 
     static let rates: [Float] = [0.75, 1, 1.25, 1.5]
 
@@ -49,6 +51,19 @@ final class PlayerService {
     @ObservationIgnored private var sleepChapter: Int?
     @ObservationIgnored private var sessionConfigured = false
     @ObservationIgnored private var artwork: MPMediaItemArtwork?
+    @ObservationIgnored private var lastTick: Double?
+    @ObservationIgnored private var pendingListen: Double = 0
+    @ObservationIgnored private var fadeTask: Task<Void, Never>?
+
+    /// The underlying player, for the video view (AVKit draws the picture and picture-in-picture).
+    var engine: AVPlayer { player }
+
+    /// The video address of the current recitation, if it was filmed.
+    var videoURL: URL? {
+        guard let t = current?.track else { return nil }
+        if let v = t.videoURL { return URL(string: v) }
+        return t.isVideo == true ? t.streamURL : nil
+    }
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
@@ -80,6 +95,9 @@ final class PlayerService {
         let url = downloads?.localURL(for: ref.track.id) ?? ref.track.streamURL
         guard let url else { return }
         current = ref
+        showsVideo = false
+        lastTick = nil
+        context?.countPlay(trackID: ref.track.id)
         self.queue = queue.isEmpty ? [ref] : queue
         failed = false
         duration = Double(ref.track.duration)
@@ -101,7 +119,46 @@ final class PlayerService {
         player.defaultRate = rate
         player.playImmediately(atRate: rate)
         isPlaying = true
+        fadeIn()
         updateNowPlaying()
+        prefetchNext()
+    }
+
+    /// «بداية هادئة»: the sound rises over a second and a half instead of starting at full volume.
+    private func fadeIn() {
+        fadeTask?.cancel()
+        guard UserDefaults.standard.object(forKey: "softStart") as? Bool ?? true else { player.volume = 1; return }
+        player.volume = 0
+        fadeTask = Task { @MainActor [weak self] in
+            for step in 1...15 {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self, !Task.isCancelled else { return }
+                self.player.volume = Float(step) / 15
+            }
+        }
+    }
+
+    /// Opens the connection to the next recitation early, so it starts without waiting.
+    private func prefetchNext() {
+        guard let cur = current, let pos = queue.firstIndex(of: cur), pos + 1 < queue.count,
+              downloads?.localURL(for: queue[pos + 1].track.id) == nil,
+              let url = queue[pos + 1].track.streamURL else { return }
+        let asset = AVURLAsset(url: url)
+        Task.detached(priority: .utility) { _ = try? await asset.load(.isPlayable) }
+    }
+
+    /// Switches between audio and the filmed video at the same moment.
+    func setVideo(_ on: Bool) {
+        guard on != showsVideo, let ref = current else { return }
+        let target: URL? = on ? videoURL : (downloads?.localURL(for: ref.track.id) ?? ref.track.streamURL)
+        guard let target else { return }
+        let at = time, wasPlaying = isPlaying
+        let item = AVPlayerItem(url: target)
+        player.replaceCurrentItem(with: item)
+        observe(item)
+        player.seek(to: CMTime(seconds: at, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        if wasPlaying { player.playImmediately(atRate: rate) }
+        showsVideo = on
     }
 
     func togglePlay() { isPlaying ? pause() : resumePlayback() }
@@ -111,6 +168,7 @@ final class PlayerService {
         configureSession()
         player.playImmediately(atRate: rate)
         isPlaying = true
+        fadeIn()
         updateNowPlaying()
     }
 
@@ -198,6 +256,13 @@ final class PlayerService {
 
     private func tick(_ seconds: Double) {
         guard current != nil, seconds.isFinite else { return }
+        // «وردي اليوم»: count only time actually heard (not seeks), and only while playing.
+        if isPlaying, player.timeControlStatus == .playing, let last = lastTick {
+            let delta = seconds - last
+            if delta > 0, delta < 2 { pendingListen += delta / Double(max(rate, 0.5)) // wall-clock minutes, whatever the speed }
+        }
+        lastTick = seconds
+        if pendingListen >= 15 { flushListening() }
         time = seconds
         if let d = player.currentItem?.duration.seconds, d.isFinite, d > 0 { duration = d }
         let newChapter = current?.track.chapterIndex(at: seconds)
@@ -234,9 +299,16 @@ final class PlayerService {
         }
     }
 
+    private func flushListening() {
+        guard pendingListen > 0, let context else { return }
+        context.addListening(seconds: pendingListen, on: Wird.dayKey(.now))
+        pendingListen = 0
+    }
+
     private func saveProgress(force: Bool = false) {
         guard let ref = current, let context, duration > 0 else { return }
         guard force || Date().timeIntervalSince(lastSaved) > 5 else { return }
+        if force { flushListening() }
         lastSaved = Date()
         context.saveProgress(trackID: ref.track.id, position: time, duration: duration)
     }

@@ -320,6 +320,8 @@ def build(html):
         "generatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source": SITE,
         "surahNames": names,
+        "surahAyat": [int(x) for x in re.search(r"const AYAT = \[([^\]]+)\]", html).group(1).split(",")],
+        "madani": sorted(int(x) for x in re.search(r"const MADANI = new Set\(\[([^\]]+)\]\)", html).group(1).split(",")),
         "collections": collections,
     }
     return catalog, skipped

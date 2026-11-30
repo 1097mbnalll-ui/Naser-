@@ -7,6 +7,10 @@ public struct Catalog: Codable, Sendable {
     public var source: String
     /// The 114 surah names in mushaf order (index 0 = الفاتحة).
     public var surahNames: [String]
+    /// Number of ayat of each surah, in mushaf order.
+    public var surahAyat: [Int]?
+    /// Numbers of the Madani surahs; all others are Makki.
+    public var madani: [Int]?
     public var collections: [CatalogCollection]
 
     public static func decode(from data: Data) throws -> Catalog {

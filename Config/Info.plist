@@ -11,6 +11,20 @@
 	<array>
 		<string>NotoNaskhArabic-Bold.ttf</string>
 		<string>KFGQPC-Hafs.otf</string>
+		<string>ArefRuqaa-Bold.ttf</string>
+	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>لحساب مواقيت الصلاة في مدينتك. يبقى موقعك على جهازك ولا يُرسل لأي جهة.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.github.mbnalll.nabaazim.list</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>nabaazim</string>
+			</array>
+		</dict>
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

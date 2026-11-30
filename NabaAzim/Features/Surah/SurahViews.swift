@@ -6,15 +6,33 @@ struct SurahListView: View {
     enum Order: String, CaseIterable { case mushaf = "ترتيب المصحف", most = "الأكثر تلاوة" }
 
     @Environment(AppModel.self) private var app
+    enum Kind: String, CaseIterable { case all = "الكل", makki = "مكية", madani = "مدنية", many = "أكثر من تسجيل" }
+
     @State private var order: Order = .mushaf
+    @State private var kind: Kind = .all
 
     var body: some View {
-        let counts = order == .mushaf ? app.index.surahCounts : app.index.surahCounts.sorted { $0.count > $1.count }
+        let base = app.index.surahCounts.filter { item in
+            switch kind {
+            case .all: true
+            case .makki: !app.index.isMadani(item.surah)
+            case .madani: app.index.isMadani(item.surah)
+            case .many: item.count > 1
+            }
+        }
+        let counts = order == .mushaf ? base : base.sorted { $0.count > $1.count }
         List {
             Picker("الترتيب", selection: $order) {
                 ForEach(Order.allCases, id: \.self) { Text($0.rawValue) }
             }
             .pickerStyle(.segmented)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+
+            Picker("النوع", selection: $kind) {
+                ForEach(Kind.allCases, id: \.self) { Text($0.rawValue) }
+            }
+            .pickerStyle(.menu)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
 
@@ -25,7 +43,12 @@ struct SurahListView: View {
                             .font(.footnote.monospacedDigit())
                             .foregroundStyle(Theme.secondaryText)
                             .frame(minWidth: 28)
-                        Text(app.index.surahName(item.surah)).font(.naskh(22, relativeTo: .title3))
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(app.index.surahName(item.surah)).font(.naskh(22, relativeTo: .title3))
+                            if let info = app.index.surahInfo(item.surah) {
+                                Text(info).font(.caption).foregroundStyle(Theme.secondaryText)
+                            }
+                        }
                         Spacer()
                         Text(ArabicText.count(item.count, .recitation)).font(.footnote).foregroundStyle(Theme.secondaryText)
                     }
@@ -51,7 +74,8 @@ struct SurahView: View {
         List {
             VStack(alignment: .leading, spacing: 4) {
                 Text("سورة \(app.index.surahName(surah))").font(.naskh(40, relativeTo: .largeTitle))
-                Text(ArabicText.count(refs.count, .recitation)).font(.subheadline).foregroundStyle(Theme.secondaryText)
+                Text([app.index.surahInfo(surah), ArabicText.count(refs.count, .recitation)].compactMap { $0 }.joined(separator: " · "))
+                    .font(.subheadline).foregroundStyle(Theme.secondaryText)
             }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)

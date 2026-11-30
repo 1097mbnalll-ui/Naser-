@@ -38,6 +38,18 @@ public final class CatalogIndex: Sendable {
 
     public func ref(trackID: String) -> TrackRef? { tracksByID[trackID] }
 
+    /// «مكية · ٢٨٦ آية»
+    public func surahInfo(_ n: Int) -> String? {
+        guard let ayat = catalog.surahAyat, (1...ayat.count).contains(n) else { return nil }
+        let kind = (catalog.madani ?? []).contains(n) ? "مدنية" : "مكية"
+        return "\(kind) · \(ArabicText.count(ayat[n - 1], .ayah))"
+    }
+
+    public func isMadani(_ n: Int) -> Bool { (catalog.madani ?? []).contains(n) }
+
+    /// Every track, for "what is new" comparisons.
+    public var allTrackIDs: Set<String> { Set(tracksByID.keys) }
+
     public var trackCount: Int { tracksByID.count }
 
     public var yearRange: ClosedRange<Int>? {

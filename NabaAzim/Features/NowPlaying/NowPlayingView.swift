@@ -12,12 +12,26 @@ struct NowPlayingView: View {
     @AppStorage("allowCellularDownloads") private var allowCellular = true
     @State private var scrubbing: Double?
     @State private var marked = false
+    @State private var showCard = false
 
     var body: some View {
         if let ref = player.current {
             ScrollView {
                 VStack(spacing: 22) {
-                    cover(ref)
+                    if player.videoURL != nil {
+                        Picker("طريقة العرض", selection: Binding(get: { player.showsVideo }, set: { player.setVideo($0) })) {
+                            Text("صوت").tag(false)
+                            Text("مرئي").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    if player.showsVideo {
+                        VideoSurface(player: player.engine)
+                            .aspectRatio(16 / 9, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    } else {
+                        cover(ref)
+                    }
                     titles(ref)
                     if !player.chapters.isEmpty { chapters }
                     scrubber
@@ -35,6 +49,11 @@ struct NowPlayingView: View {
             }
             .scrollIndicators(.hidden)
             .presentationDragIndicator(.visible)
+            .sheet(isPresented: $showCard) {
+                ShareCardSheet(title: ref.track.night.map { "الليلة \(ArabicText.ordinalFeminine($0))" } ?? ref.track.title,
+                               subtitle: [ref.track.subtitle, ref.collection.title].compactMap { $0 }.joined(separator: " · "))
+                    .presentationDetents([.large])
+            }
             .sensoryFeedback(.selection, trigger: player.chapterIndex)
         } else {
             ContentUnavailableView("لا توجد تلاوة", systemImage: "waveform", description: Text("اختر تلاوة لتبدأ"))
@@ -233,10 +252,13 @@ struct NowPlayingView: View {
             .foregroundStyle(marked ? Theme.tint : Theme.secondaryText)
             .onChange(of: player.time) { old, new in if abs(new - old) > 3 { marked = false } }
             Spacer()
-            if let url = ref.track.streamURL {
-                ShareLink("مشاركة", item: url, message: Text("\(ref.track.title) · \(ref.collection.title) — الشيخ ناصر القطامي"))
-                    .foregroundStyle(Theme.secondaryText)
+            Menu("مشاركة") {
+                Button("بطاقة مصمّمة") { showCard = true }
+                if let url = ref.track.streamURL {
+                    ShareLink("رابط التلاوة", item: url, message: Text("\(ref.track.title) · \(ref.collection.title) — الشيخ ناصر القطامي"))
+                }
             }
+            .foregroundStyle(Theme.secondaryText)
         }
         .font(.subheadline.weight(.medium))
         .buttonStyle(.plain)

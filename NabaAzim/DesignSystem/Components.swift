@@ -59,13 +59,59 @@ struct YearRail: View {
     }
 }
 
+/// The moon as it looks on night `night` of the lunar month: a thin crescent first, full in the middle.
+struct MoonShape: Shape {
+    let night: Int
+
+    func path(in rect: CGRect) -> Path {
+        let f = Double(night) / 30
+        let k = cos(2 * .pi * f)          // 1 = new, -1 = full
+        let r = min(rect.width, rect.height) / 2
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let waxing = f < 0.5
+        var p = Path()
+        // The lit half-disc…
+        p.addArc(center: c, radius: r, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: !waxing)
+        // …closed by the terminator: half an ellipse of width |k|·r, from the bottom back to the top.
+        // It bulges toward the lit side for a crescent and away from it past the half moon.
+        let rx = abs(k) * r
+        let side: Double = (waxing ? 1 : -1) * (k > 0 ? 1 : -1)
+        let steps = 32
+        for i in 0...steps {
+            let phi = Double.pi / 2 - Double(i) / Double(steps) * .pi
+            p.addLine(to: CGPoint(x: c.x + side * rx * cos(phi), y: c.y + r * sin(phi)))
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// A small moon: the dim disc with the lit part on top.
+struct MoonBadge: View {
+    let night: Int
+    var size: CGFloat = 22
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Theme.fill)
+            MoonShape(night: night).fill(Theme.tint)
+        }
+        .frame(width: size, height: size)
+        .environment(\.layoutDirection, .leftToRight) // the sky does not mirror
+        .accessibilityHidden(true)
+    }
+}
+
 /// One line in a list: a big number (night or day), what is recited, and how long.
 struct TrackRow: View {
     let ref: TrackRef
     var number: String? = nil
     var title: String? = nil
     var detail: String? = nil
+    /// Draw the moon of this Ramadan night next to the number.
+    var moon: Int? = nil
 
+    @Environment(AppModel.self) private var app
     @Environment(PlayerService.self) private var player
     @Environment(DownloadManager.self) private var downloads
 
@@ -73,6 +119,7 @@ struct TrackRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
+            if let moon { MoonBadge(night: moon) }
             if let number {
                 Text(number)
                     .font(.naskh(24, relativeTo: .title2))
@@ -101,6 +148,7 @@ struct TrackRow: View {
     /// Status is a word, never an icon.
     private var status: String? {
         if isCurrent { return player.isPlaying ? "تُشغَّل الآن" : "متوقفة" }
+        if app.newTrackIDs.contains(ref.track.id) { return ["جديد", detail].compactMap { $0 }.joined(separator: " · ") }
         if let p = downloads.progress[ref.track.id] { return "يُنزَّل \(ArabicText.digits(Int(p * 100)))٪" }
         var parts: [String] = []
         if let detail { parts.append(detail) }
@@ -122,6 +170,20 @@ struct TrackContextMenu: ViewModifier {
             Button("تشغيل بعد الحالية") { player.playNext(ref) }
             Button(context.isFavorite(ref.track.id) ? "إزالة من المفضلة" : "إضافة إلى المفضلة") {
                 context.toggleFavorite(ref.track.id)
+            }
+            Menu("إضافة إلى قائمة") {
+                let lists = (try? context.fetch(FetchDescriptor<Playlist>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
+                ForEach(lists) { list in
+                    Button(list.name) {
+                        if !list.trackIDs.contains(ref.track.id) { list.trackIDs.append(ref.track.id) }
+                        try? context.save()
+                    }
+                }
+                Button("قائمة جديدة") {
+                    let n = lists.count + 1
+                    context.insert(Playlist(name: "قائمتي \(ArabicText.digits(n))", trackIDs: [ref.track.id]))
+                    try? context.save()
+                }
             }
             if downloads.downloaded.contains(ref.track.id) {
                 Button("حذف التنزيل", role: .destructive) { downloads.remove(ref.track.id) }
@@ -153,6 +215,7 @@ struct RouteView: View {
         case .surah(let s): SurahView(surah: s)
         case .surahs: SurahListView()
         case .releases: ReleasesListView()
+        case .playlist(let id): PlaylistView(id: id)
         }
     }
 }

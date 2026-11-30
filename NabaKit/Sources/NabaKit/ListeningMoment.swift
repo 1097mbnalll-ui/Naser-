@@ -27,7 +27,9 @@ public struct ListeningMoment: Equatable, Sendable {
 
     public static let maghribHour = 18
 
-    public init(date: Date, timeZone: TimeZone = .current) {
+    /// With `prayers`, the periods and the start of the Islamic day follow the real prayer times
+    /// of the listener's place instead of fixed hours.
+    public init(date: Date, timeZone: TimeZone = .current, prayers: PrayerTimes? = nil) {
         var greg = Calendar(identifier: .gregorian)
         greg.timeZone = timeZone
         var hijri = Calendar(identifier: .islamicUmmAlQura)
@@ -36,16 +38,25 @@ public struct ListeningMoment: Equatable, Sendable {
         let hour = greg.component(.hour, from: date)
         let minute = greg.component(.minute, from: date)
         let minutes = hour * 60 + minute
-        switch minutes {
-        case 240..<540: period = .afterFajr
-        case 540..<1080: period = .day
-        case 1080..<1170: period = .afterMaghrib
-        case 1170..<1320: period = .afterIsha
-        default: period = .beforeSleep
+        let afterMaghrib: Bool
+        if let p = prayers {
+            afterMaghrib = date >= p.maghrib
+            if date >= p.fajr && date < p.fajr.addingTimeInterval(4 * 3600) { period = .afterFajr }
+            else if date >= p.fajr && date < p.maghrib { period = .day }
+            else if date >= p.maghrib && date < p.isha { period = .afterMaghrib }
+            else if date >= p.isha && date < p.isha.addingTimeInterval(2.5 * 3600) { period = .afterIsha }
+            else { period = .beforeSleep }
+        } else {
+            switch minutes {
+            case 240..<540: period = .afterFajr
+            case 540..<1080: period = .day
+            case 1080..<1170: period = .afterMaghrib
+            case 1170..<1320: period = .afterIsha
+            default: period = .beforeSleep
+            }
+            // After Maghrib, the Islamic date is already tomorrow's.
+            afterMaghrib = hour >= Self.maghribHour
         }
-
-        // After Maghrib, the Islamic date is already tomorrow's.
-        let afterMaghrib = hour >= Self.maghribHour
         let islamicDate = afterMaghrib ? (greg.date(byAdding: .day, value: 1, to: date) ?? date) : date
         let parts = hijri.dateComponents([.day, .month, .year], from: islamicDate)
         hijriDay = parts.day ?? 1

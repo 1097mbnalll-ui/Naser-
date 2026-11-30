@@ -7,6 +7,8 @@ struct CollectionView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(PlayerService.self) private var player
+    @Environment(DownloadManager.self) private var downloads
+    @AppStorage("allowCellularDownloads") private var allowCellular = true
     @State private var prayer = "الكل"
 
     private var refs: [TrackRef] { collection.tracks.map { TrackRef(track: $0, collection: collection) } }
@@ -85,6 +87,7 @@ struct CollectionView: View {
                 .controlSize(.large)
             }
             .padding(.top, 10)
+            saveYear
             if collection.kind == .fard {
                 Picker("الصلاة", selection: $prayer) {
                     ForEach(["الكل", "الفجر", "المغرب", "العشاء"], id: \.self) { Text($0 == "الكل" ? $0 : String($0.dropFirst(2))) }
@@ -94,6 +97,31 @@ struct CollectionView: View {
             }
         }
         .padding(.vertical, 8)
+    }
+
+    /// «حفظ العام»: downloads every recording of this year for listening without internet.
+    @ViewBuilder private var saveYear: some View {
+        let ids = collection.tracks.map(\.id)
+        let saved = ids.filter { downloads.downloaded.contains($0) }.count
+        let inProgress = ids.filter { downloads.isDownloading($0) }.count
+        Group {
+            if saved == ids.count {
+                Text("محفوظ كاملًا للاستماع بدون إنترنت")
+            } else if inProgress > 0 {
+                Button("يُنزَّل \(ArabicText.digits(saved)) من \(ArabicText.digits(ids.count)) · إيقاف") {
+                    ids.forEach { downloads.cancel($0) }
+                }
+            } else {
+                Button(saved > 0 ? "أكمل حفظ العام (\(ArabicText.digits(saved)) من \(ArabicText.digits(ids.count)))"
+                                 : "حفظ العام للاستماع بدون إنترنت") {
+                    collection.tracks.forEach { downloads.download($0, allowCellular: allowCellular) }
+                }
+            }
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(Theme.tint)
+        .buttonStyle(.plain)
+        .frame(minHeight: 44)
     }
 
     private var summary: String {
@@ -112,7 +140,7 @@ struct CollectionView: View {
             let sameNightAsPrevious = i > 0 && sorted[i - 1].track.night == ref.track.night
             row(ref, number: sameNightAsPrevious ? " " : ref.track.night.map(ArabicText.digits) ?? "",
                 title: ref.track.subtitle ?? ref.track.title,
-                detail: ref.track.part, queue: sorted)
+                detail: ref.track.part, queue: sorted, moon: sameNightAsPrevious ? nil : ref.track.night)
         }
     }
 
@@ -142,9 +170,9 @@ struct CollectionView: View {
         ForEach(refs) { ref in row(ref, number: nil, title: nil, detail: ref.track.subtitle, queue: refs) }
     }
 
-    private func row(_ ref: TrackRef, number: String?, title: String?, detail: String?, queue: [TrackRef]) -> some View {
+    private func row(_ ref: TrackRef, number: String?, title: String?, detail: String?, queue: [TrackRef], moon: Int? = nil) -> some View {
         Button { player.play(ref, queue: queue) } label: {
-            TrackRow(ref: ref, number: number, title: title, detail: detail)
+            TrackRow(ref: ref, number: number, title: title, detail: detail, moon: moon)
         }
         .buttonStyle(.plain)
         .listRowBackground(Color.clear)
