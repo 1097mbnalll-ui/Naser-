@@ -259,7 +259,8 @@ final class PlayerService {
         // «وردي اليوم»: count only time actually heard (not seeks), and only while playing.
         if isPlaying, player.timeControlStatus == .playing, let last = lastTick {
             let delta = seconds - last
-            if delta > 0, delta < 2 { pendingListen += delta / Double(max(rate, 0.5)) // wall-clock minutes, whatever the speed }
+            // Wall-clock time, whatever the speed.
+            if delta > 0, delta < 2 { pendingListen += delta / Double(max(rate, 0.5)) }
         }
         lastTick = seconds
         if pendingListen >= 15 { flushListening() }
