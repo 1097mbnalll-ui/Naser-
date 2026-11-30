@@ -37,6 +37,11 @@ struct RootView: View {
         .fullScreenCover(isPresented: $app.isShowingNafahat) {
             NafahatView()
         }
+        // YouTube recitations play in YouTube's player, which must be on screen while it plays:
+        // open «يُشغَّل الآن» whenever one starts, from any list or from the queue.
+        .onChange(of: player.current?.track.id) { _, _ in
+            if player.isYouTube, !app.isShowingNafahat { app.isShowingNowPlaying = true }
+        }
         // A list someone shared: nabaazim://list?name=…&ids=…
         .onOpenURL { url in
             if let list = PlaylistLink.parse(url) {
