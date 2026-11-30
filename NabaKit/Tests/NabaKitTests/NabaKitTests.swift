@@ -57,8 +57,8 @@ struct CatalogTests {
         for c in index.catalog.collections { for t in c.tracks { #expect(t.streamURL != nil, "\(t.id)") } }
     }
 
-    @Test func night27HasEightYears() {
-        #expect(index.yearsWith(night: 27).count == 8)
+    @Test func night27HasNineYears() {
+        #expect(index.yearsWith(night: 27).count == 9)
         #expect(index.yearsWith(night: 27).first == 1444)
     }
 
