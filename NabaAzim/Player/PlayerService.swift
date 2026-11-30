@@ -152,7 +152,7 @@ final class PlayerService {
     /// `.audio` extension, so AVFoundation is told up front that an m4a recitation is MPEG-4 audio.
     static func audioAsset(_ url: URL, for track: Track) -> AVURLAsset {
         guard track.url.lowercased().hasSuffix(".m4a") else { return AVURLAsset(url: url) }
-        return AVURLAsset(url: url, options: [AVURLAssetOutOfBandMIMETypeKey: "audio/mp4"])
+        return AVURLAsset(url: url, options: [AVURLAssetOverrideMIMETypeKey: "audio/mp4"])
     }
 
     /// A YouTube-only recitation: AVPlayer stops and YouTube's player takes over.
