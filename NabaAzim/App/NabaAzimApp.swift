@@ -9,6 +9,10 @@ struct NabaAzimApp: App {
     @State private var player = PlayerService()
     @State private var location = LocationStore()
 
+    init() {
+        SiteChrome.apply()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -20,6 +24,8 @@ struct NabaAzimApp: App {
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "ar"))
                 .tint(Theme.tint)
+                .font(.ui(.body))
+                .foregroundStyle(Theme.ink)
         }
         .modelContainer(for: [ListeningRecord.self, FavoriteTrack.self, Bookmark.self, DailyListening.self, Playlist.self])
     }

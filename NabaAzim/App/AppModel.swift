@@ -10,6 +10,8 @@ final class AppModel {
     let nafahat: [Nafha]
     var isShowingNowPlaying = false
     var isShowingNafahat = false
+    /// The header's search field opens search as a sheet, like the site's search box.
+    var isShowingSearch = false
     /// The home tab's navigation stack, so a section card can open its years.
     var homePath: [Route] = []
     /// «الجديد منذ آخر زيارة»: recordings that were not in the catalog last time the app opened.
