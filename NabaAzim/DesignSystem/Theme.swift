@@ -438,7 +438,7 @@ extension View {
     /// `.navbar`: the slim night-brown bar with a gold hairline and the title in gold Amiri.
     func siteNavigationBar() -> some View {
         self
-            .toolbarBackground(Theme.night, for: .navigationBar)
+            .toolbarBackground(Theme.rgb(0x2B1F0E), for: .navigationBar)
             .toolbarBackgroundVisibility(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
     }
