@@ -129,7 +129,7 @@ final class PlayerService {
         chapterIndex = ref.track.chapterIndex(at: time)
         if sleepTimer == .endOfChapter { sleepChapter = chapterIndex }
 
-        let item = AVPlayerItem(url: url)
+        let item = AVPlayerItem(asset: Self.audioAsset(url, for: ref.track))
         item.preferredForwardBufferDuration = 30
         player.replaceCurrentItem(with: item)
         observe(item)
@@ -146,6 +146,13 @@ final class PlayerService {
         fadeIn()
         updateNowPlaying()
         prefetchNext()
+    }
+
+    /// GitHub serves release files as application/octet-stream, and downloads are saved with an
+    /// `.audio` extension, so AVFoundation is told up front that an m4a recitation is MPEG-4 audio.
+    static func audioAsset(_ url: URL, for track: Track) -> AVURLAsset {
+        guard track.url.lowercased().hasSuffix(".m4a") else { return AVURLAsset(url: url) }
+        return AVURLAsset(url: url, options: [AVURLAssetOutOfBandMIMETypeKey: "audio/mp4"])
     }
 
     /// A YouTube-only recitation: AVPlayer stops and YouTube's player takes over.
@@ -225,7 +232,7 @@ final class PlayerService {
               !queue[pos + 1].track.isYouTube,
               downloads?.localURL(for: queue[pos + 1].track.id) == nil,
               let url = queue[pos + 1].track.streamURL else { return }
-        let asset = AVURLAsset(url: url)
+        let asset = Self.audioAsset(url, for: queue[pos + 1].track)
         Task.detached(priority: .utility) { _ = try? await asset.load(.isPlayable) }
     }
 
@@ -235,7 +242,7 @@ final class PlayerService {
         let target: URL? = on ? videoURL : (downloads?.localURL(for: ref.track.id) ?? ref.track.streamURL)
         guard let target else { return }
         let at = time, wasPlaying = isPlaying
-        let item = AVPlayerItem(url: target)
+        let item = on ? AVPlayerItem(url: target) : AVPlayerItem(asset: Self.audioAsset(target, for: ref.track))
         player.replaceCurrentItem(with: item)
         observe(item)
         player.seek(to: CMTime(seconds: at, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
