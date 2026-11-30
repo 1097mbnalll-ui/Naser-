@@ -271,14 +271,9 @@ struct PortraitArch: View {
                     .saturation(0.92)
                     .contrast(1.03)
                     .scaleEffect(zoom ? 1.1 : 1.02, anchor: UnitPoint(x: 0.5, y: 0.3))
-                    .frame(width: width - 12, height: height - 12, alignment: UnitPoint(x: 0.5, y: 0.24))
+                    .frame(width: width - 12, height: height - 12, alignment: .top)
                     .clipped()
-                    .overlay {
-                        LinearGradient(stops: [.init(color: Theme.rgb(0x160F07, 0.92), location: 0),
-                                               .init(color: Theme.rgb(0x160F07, 0.55), location: 0.22),
-                                               .init(color: .clear, location: 0.46)],
-                                       startPoint: .bottom, endPoint: .top)
-                    }
+                    .overlay { footFade }
                 VStack(spacing: 2) {
                     Text("وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا")
                         .font(.amiri(22, relativeTo: .title3))
@@ -313,6 +308,16 @@ struct PortraitArch: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("الشيخ ناصر القطامي على المنبر. وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا")
     }
+
+    /// The dark fade at the foot of the photo that carries the verse.
+    private var footFade: LinearGradient {
+        let stops: [Gradient.Stop] = [
+            Gradient.Stop(color: Theme.rgb(0x160F07, 0.92), location: 0),
+            Gradient.Stop(color: Theme.rgb(0x160F07, 0.55), location: 0.22),
+            Gradient.Stop(color: Color.clear, location: 0.46),
+        ]
+        return LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
+    }
 }
 
 /// The star on the arch: two gold squares with a pearl edge and a pearl dot.
@@ -345,6 +350,21 @@ private struct PhotoDoor: View {
     let focus: UnitPoint
     let route: Route
 
+    private var doorFade: LinearGradient {
+        let stops: [Gradient.Stop] = [
+            Gradient.Stop(color: Theme.rgb(0x241706, 0.95), location: 0),
+            Gradient.Stop(color: Theme.rgb(0x241706, 0.66), location: 0.38),
+            Gradient.Stop(color: Theme.rgb(0x241706, 0.12), location: 0.72),
+            Gradient.Stop(color: Theme.rgb(0xB8923F, 0.16), location: 1),
+        ]
+        return LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
+    }
+
+    /// Which side of the photo stays in view (the site's `background-position`).
+    private var focusAlignment: Alignment {
+        focus.x < 0.4 ? .leading : focus.x > 0.6 ? .trailing : .center
+    }
+
     var body: some View {
         NavigationLink(value: route) {
             ZStack(alignment: .bottom) {
@@ -352,17 +372,13 @@ private struct PhotoDoor: View {
                     Image(image)
                         .resizable()
                         .scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height, alignment: focus)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: focusAlignment)
                         .clipped()
                         .colorMultiply(Theme.rgb(0xF2DFC0))
                         .saturation(0.8)
                         .contrast(1.06)
                 }
-                LinearGradient(stops: [.init(color: Theme.rgb(0x241706, 0.95), location: 0),
-                                       .init(color: Theme.rgb(0x241706, 0.66), location: 0.38),
-                                       .init(color: Theme.rgb(0x241706, 0.12), location: 0.72),
-                                       .init(color: Theme.rgb(0xB8923F, 0.16), location: 1)],
-                               startPoint: .bottom, endPoint: .top)
+                doorFade
                 VStack(spacing: 2) {
                     Text(kicker)
                         .font(.ui(.caption2, .semibold))
