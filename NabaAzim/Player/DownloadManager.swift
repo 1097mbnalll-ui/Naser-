@@ -47,7 +47,7 @@ final class DownloadManager {
     func isDownloading(_ trackID: String) -> Bool { progress[trackID] != nil }
 
     func download(_ track: Track, allowCellular: Bool) {
-        guard !downloaded.contains(track.id), progress[track.id] == nil, let url = track.streamURL else { return }
+        guard !track.isYouTube, !downloaded.contains(track.id), progress[track.id] == nil, let url = track.streamURL else { return }
         var request = URLRequest(url: url)
         request.allowsCellularAccess = allowCellular
         let task = session.downloadTask(with: request)
