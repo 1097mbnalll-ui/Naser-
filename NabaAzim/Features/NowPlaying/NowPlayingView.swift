@@ -24,11 +24,8 @@ struct NowPlayingView: View {
                     if player.isYouTube {
                         youTube(ref)
                     } else if player.videoURL != nil {
-                        Picker("طريقة العرض", selection: Binding(get: { player.showsVideo }, set: { player.setVideo($0) })) {
-                            Text("صوت").tag(false)
-                            Text("مرئي").tag(true)
-                        }
-                        .pickerStyle(.segmented)
+                        PillPicker(selection: Binding(get: { player.showsVideo }, set: { player.setVideo($0) }),
+                                   options: [false, true]) { $0 ? "مرئي" : "صوت" }
                     }
                     if player.isYouTube {
                         EmptyView()
@@ -45,16 +42,41 @@ struct NowPlayingView: View {
                     transport
                     if player.failed {
                         Text("تعذّر تشغيل التلاوة. تأكد من الاتصال، أو جرّب نسخة منزّلة.")
-                            .font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                            .font(.ui(.footnote)).foregroundStyle(.red).multilineTextAlignment(.center)
                     }
                     options
                     actions(ref)
                 }
-                .padding(.horizontal, 28)
-                .padding(.top, 28)
-                .padding(.bottom, 20)
+                .padding(.horizontal, 22)
+                .padding(.top, 18)
+                .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // `.fph`: the night bar with the page name in Amiri and a gold rule.
+                Text("يُشغَّل الآن")
+                    .font(.display(19, relativeTo: .headline))
+                    .foregroundStyle(Theme.nightInk)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(Theme.night)
+                    .overlay(alignment: .bottom) { Theme.rgb(0xC9A24B).frame(height: 1.5) }
+                    .overlay(alignment: .leading) {
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Theme.rgb(0xE3C36A)).frame(width: 48, height: 48)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.leading, 6)
+                        .accessibilityLabel("إغلاق")
+                    }
+            }
+            .background {
+                ZStack {
+                    Theme.surface
+                    RadialGradient(colors: [Theme.rgb(0xC9A24B, 0.24), .clear], center: .top, startRadius: 0, endRadius: 420)
+                }
+                .ignoresSafeArea()
+            }
             .presentationDragIndicator(.visible)
             .sheet(isPresented: $showCard) {
                 ShareCardSheet(title: ref.track.night.map { "الليلة \(ArabicText.ordinalFeminine($0))" } ?? ref.track.title,
@@ -95,42 +117,36 @@ struct NowPlayingView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         Text("من يوتيوب · يتوقف التشغيل عند إغلاق هذه الشاشة")
-            .font(.caption)
+            .font(.ui(.caption))
             .foregroundStyle(Theme.secondaryText)
     }
 
     private func cover(_ ref: TrackRef) -> some View {
-        Image("Portrait")
-            .resizable()
-            .scaledToFill()
-            .frame(maxWidth: 320, maxHeight: 320)
-            .aspectRatio(1, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(alignment: .bottomTrailing) {
+        PortraitArch(width: 210)
+            .padding(.top, 26)
+            .overlay(alignment: .bottom) {
                 if let n = ref.track.night {
-                    Text("الليلة \(ArabicText.digits(n))")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12).padding(.vertical, 5)
-                        .background(.black.opacity(0.55), in: .capsule)
-                        .foregroundStyle(.white)
-                        .padding(12)
+                    MoonBadge(night: n, size: 44).offset(y: 22)
                 }
             }
-            .shadow(color: .black.opacity(0.18), radius: 24, y: 12)
-            .scaleEffect(player.isPlaying ? 1 : 0.92)
+            .padding(.bottom, ref.track.night == nil ? 0 : 18)
+            .scaleEffect(player.isPlaying ? 1 : 0.94)
             .animation(.spring(duration: 0.4), value: player.isPlaying)
             .accessibilityHidden(true)
     }
 
     private func titles(_ ref: TrackRef) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(spacing: 2) {
             Text(ref.track.night.map { "الليلة \(ArabicText.ordinalFeminine($0))" } ?? ref.track.title)
-                .font(.title2.bold())
+                .font(.display(26, relativeTo: .title2))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
             Text([ref.collection.title, "الشيخ ناصر القطامي"].joined(separator: " · "))
-                .font(.subheadline)
-                .foregroundStyle(Theme.secondaryText)
+                .font(.ui(.footnote))
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 
@@ -142,7 +158,7 @@ struct NowPlayingView: View {
                     ForEach(Array(player.chapters.enumerated()), id: \.offset) { i, c in
                         Button { player.jump(toChapter: i) } label: {
                             Text(c.title)
-                                .font(.callout.weight(i == player.chapterIndex ? .bold : .regular))
+                                .font(.ui(.callout, i == player.chapterIndex ? .bold : .regular))
                                 .foregroundStyle(i == player.chapterIndex ? Color.primary : Theme.secondaryText)
                                 .frame(minHeight: 44)
                         }
@@ -167,7 +183,7 @@ struct NowPlayingView: View {
                    in: 0...max(1, player.duration)) { editing in
                 if !editing, let s = scrubbing { player.seek(to: s); scrubbing = nil }
             }
-            .tint(.primary)
+            .tint(Theme.rgb(0xC9A24B))
             HStack {
                 Text(ArabicText.clock(scrubbing ?? player.time))
                 Spacer()
@@ -175,7 +191,7 @@ struct NowPlayingView: View {
                 Spacer()
                 Text("-" + ArabicText.clock(max(0, player.duration - (scrubbing ?? player.time))))
             }
-            .font(.caption.monospacedDigit())
+            .font(.ui(.caption).monospacedDigit())
             .foregroundStyle(Theme.secondaryText)
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -189,25 +205,33 @@ struct NowPlayingView: View {
 
     /// Previous · play/pause · next. Not mirrored (media controls keep their direction).
     private var transport: some View {
-        HStack(spacing: 56) {
-            Button { player.previous() } label: {
-                Image(systemName: "backward.end.fill").font(.title)
-            }
-            .accessibilityLabel("السورة السابقة")
+        // `.tport`: a pearl card, five places, the gold play disc in the middle.
+        HStack(alignment: .bottom, spacing: 0) {
+            transportButton("backward.end.fill", "السابقة") { player.previous() }
+            transportButton("gobackward.15", "١٥ ث") { player.skip(by: -15) }
             Button { player.togglePlay() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 52))
-                    .frame(width: 72, height: 72)
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(Theme.rgb(0x2A1C0A))
                     .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 68, height: 68)
+                    .background(LinearGradient(colors: [Theme.rgb(0xF3D98C), Theme.rgb(0xC9A24B), Theme.rgb(0x8F6A22)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing), in: .circle)
+                    .shadow(color: Theme.rgb(0xB8923F, 0.5), radius: 10, y: 8)
+                    .frame(maxWidth: .infinity)
             }
             .accessibilityLabel(player.isPlaying ? "إيقاف مؤقت" : "تشغيل")
-            Button { player.next() } label: {
-                Image(systemName: "forward.end.fill").font(.title)
-            }
-            .accessibilityLabel("السورة التالية")
+            transportButton("goforward.15", "١٥ ث") { player.skip(by: 15) }
+            transportButton("forward.end.fill", "التالية") { player.next() }
         }
+        .padding(.horizontal, 8)
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Theme.rgb(0xC9A24B, 0.55), lineWidth: 1.5))
+        .shadow(color: Theme.rgb(0x6E4F14, 0.16), radius: 14, y: 12)
         .buttonStyle(.plain)
-        .foregroundStyle(.primary)
+        .foregroundStyle(Theme.ink)
         .environment(\.layoutDirection, .leftToRight)
         .sensoryFeedback(.impact(weight: .light), trigger: player.isPlaying)
     }
@@ -245,18 +269,36 @@ struct NowPlayingView: View {
             }
         }
         .buttonStyle(.plain)
-        .padding(.vertical, 12)
-        .overlay(alignment: .top) { Divider() }
-        .overlay(alignment: .bottom) { Divider() }
+        .padding(.vertical, 4)
     }
 
-    private func option(_ name: String, _ value: String) -> some View {
-        VStack(spacing: 2) {
-            Text(name).font(.caption).foregroundStyle(Theme.secondaryText)
-            Text(value).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+    private func transportButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 24))
+                Text(label).font(.ui(.caption2))
+            }
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .contentShape(.rect)
         }
-        .frame(minWidth: 80, minHeight: 44)
-        .contentShape(.rect)
+        .accessibilityLabel(label)
+    }
+
+    /// `.pills`: each option a capsule; gold when it is on.
+    private func option(_ name: String, _ value: String) -> some View {
+        let on = value != "لا" && value != "عادية"
+        return HStack(spacing: 4) {
+            Text(name)
+            Text(value).fontWeight(.semibold)
+        }
+        .font(.ui(.footnote))
+        .foregroundStyle(on ? Theme.rgb(0xFFFAF0) : Theme.ink)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 36)
+        .background {
+            if on { Capsule().fill(Theme.rgb(0xC9A24B)) } else { Capsule().strokeBorder(Theme.lineStrong, lineWidth: 1) }
+        }
+        .contentShape(.capsule)
         .accessibilityElement(children: .combine)
     }
 
@@ -301,7 +343,7 @@ struct NowPlayingView: View {
             }
             .foregroundStyle(Theme.secondaryText)
         }
-        .font(.subheadline.weight(.medium))
+        .font(.ui(.subheadline, .medium))
         .buttonStyle(.plain)
         .frame(minHeight: 44)
     }
