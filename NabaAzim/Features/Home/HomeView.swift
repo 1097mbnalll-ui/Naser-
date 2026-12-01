@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// «الرئيسية»: the brand on one line, the sheikh in the mihrab arch, then one card for
+/// «الرئيسية»: the brand on one line, the sheikh's small square portrait, then one card for
 /// «الآن», one strip for the prayer and the daily wird, the sections, the years and what is new.
 /// Ramadan, «نفحات» and the surahs have their own tabs, so the home page does not repeat them.
 struct HomeView: View {
@@ -28,12 +28,12 @@ struct HomeView: View {
                         HStack(spacing: 10) {
                             PhotoTile(title: "تلاوات الفروض", meta: fardDetail, image: "DoorFard",
                                       focus: .trailing, route: .allCollections(.fard))
-                            PhotoTile(title: "المصحف المرتّل", meta: mushafDetail, image: "DoorRamadan",
-                                      focus: .leading, route: .allCollections(.mushaf))
+                            PhotoTile(title: "التراويح", meta: ramadanDetail, image: "DoorRamadan",
+                                      focus: .leading, route: .allCollections(.ramadan))
                         }
                         HStack(spacing: 10) {
                             MiniTile(title: "الإصدارات", meta: releasesDetail, route: .releases)
-                            MiniTile(title: "ليالي رمضان", meta: ramadanDetail, route: .allCollections(.ramadan))
+                            MiniTile(title: "المصحف المرتّل", meta: mushafDetail, route: .allCollections(.mushaf))
                         }
                     }
                     if !yearItems.isEmpty {
@@ -191,29 +191,29 @@ struct SiteLogo: View {
 
 // MARK: - Hero
 
-/// `.hero`: the portrait in the gold mihrab arch with «وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا»,
-/// then the sheikh's name in gold and one line about the recitations.
+/// The sheikh's portrait as a small square in a gold frame with a pearl ring, centred at the top.
 private struct Hero: View {
     var body: some View {
-        VStack(spacing: 18) {
-            PortraitArch()
-                .padding(.top, 30)
-            VStack(spacing: 6) {
-                Text("فضيلة الشيخ ناصر القطامي")
-                    .font(.display(30, relativeTo: .largeTitle))
-                    .goldFill()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .accessibilityAddTraits(.isHeader)
-                Text("تلاوات مرتّلة للشيخ ناصر القطامي عبر السنين: ليالي رمضان ليلةً ليلة، وصلوات الفجر والمغرب والعشاء.")
-                    .font(.ui(.callout))
-                    .foregroundStyle(Theme.muted)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(4)
-            }
-            OrnamentDivider()
-        }
-        .frame(maxWidth: .infinity)
+        Image("Portrait")
+            .resizable()
+            .scaledToFill()
+            .saturation(0.92)
+            .scaleEffect(1.35, anchor: UnitPoint(x: 0.48, y: 0.1))
+            .frame(width: 104, height: 104)
+            .clipShape(.rect(cornerRadius: 22))
+            .padding(4)
+            .background(
+                LinearGradient(colors: [Theme.rgb(0x6E4F14), Theme.rgb(0xC9A24B), Theme.rgb(0x8F6A22), Theme.rgb(0xB8913A)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: .rect(cornerRadius: 26)
+            )
+            .padding(6)
+            .background(Theme.surface.opacity(0.8), in: .rect(cornerRadius: 32))
+            .shadow(color: Theme.rgb(0x6E4F14, 0.22), radius: 12, y: 12)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("الشيخ ناصر القطامي")
     }
 }
 
