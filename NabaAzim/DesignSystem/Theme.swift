@@ -154,34 +154,32 @@ struct SiteBackground: View {
     var body: some View {
         ZStack {
             Theme.bg
-            RadialGradient(colors: [Theme.bgHi, Theme.bgHi.opacity(0)], center: UnitPoint(x: 0.7, y: 0),
-                           startRadius: 0, endRadius: 520)
             LatticePattern()
-                .opacity(scheme == .dark ? 0.55 : 1)
+                .opacity(scheme == .dark ? 0.7 : 1)
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
 }
 
-/// One 120-point tile of the site's lattice, repeated: two squares, a circle and four ticks.
+/// One 64-point tile of a fine, faint lattice, repeated: an eight-point star of two small
+/// squares joined to its neighbours by four thin lines.
 struct LatticePattern: View {
     var body: some View {
         Canvas { ctx, size in
-            let tile: CGFloat = 120
+            let tile: CGFloat = 64
             var tilePath = Path()
-            tilePath.addRect(CGRect(x: 35, y: 35, width: 50, height: 50))
-            let rotated = Path(CGRect(x: 35, y: 35, width: 50, height: 50))
-                .applying(CGAffineTransform(translationX: -60, y: -60)
+            tilePath.addRect(CGRect(x: 22, y: 22, width: 20, height: 20))
+            let rotated = Path(CGRect(x: 22, y: 22, width: 20, height: 20))
+                .applying(CGAffineTransform(translationX: -32, y: -32)
                     .concatenating(CGAffineTransform(rotationAngle: .pi / 4))
-                    .concatenating(CGAffineTransform(translationX: 60, y: 60)))
+                    .concatenating(CGAffineTransform(translationX: 32, y: 32)))
             tilePath.addPath(rotated)
-            tilePath.addEllipse(in: CGRect(x: 47, y: 47, width: 26, height: 26))
-            tilePath.move(to: CGPoint(x: 0, y: 60)); tilePath.addLine(to: CGPoint(x: 22, y: 60))
-            tilePath.move(to: CGPoint(x: 98, y: 60)); tilePath.addLine(to: CGPoint(x: 120, y: 60))
-            tilePath.move(to: CGPoint(x: 60, y: 0)); tilePath.addLine(to: CGPoint(x: 60, y: 22))
-            tilePath.move(to: CGPoint(x: 60, y: 98)); tilePath.addLine(to: CGPoint(x: 60, y: 120))
-            let color = Theme.rgb(0xB8913A, 0.55)
+            tilePath.move(to: CGPoint(x: 0, y: 32)); tilePath.addLine(to: CGPoint(x: 17.9, y: 32))
+            tilePath.move(to: CGPoint(x: 46.1, y: 32)); tilePath.addLine(to: CGPoint(x: 64, y: 32))
+            tilePath.move(to: CGPoint(x: 32, y: 0)); tilePath.addLine(to: CGPoint(x: 32, y: 17.9))
+            tilePath.move(to: CGPoint(x: 32, y: 46.1)); tilePath.addLine(to: CGPoint(x: 32, y: 64))
+            let color = Theme.rgb(0xB8913A, 0.16)
             var y: CGFloat = 0
             while y < size.height {
                 var x: CGFloat = 0
