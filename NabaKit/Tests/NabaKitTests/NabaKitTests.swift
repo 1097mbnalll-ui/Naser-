@@ -66,20 +66,18 @@ struct CatalogTests {
         #expect(ArabicText.weekday(year: 1440, month: 13, day: 1) == nil)
     }
 
-    @Test func formerYouTubeNightsPlayAsAudio() {
+    @Test func onlyTheOriginalSiteRecitations() {
+        // The app carries what the original website carries, and nothing hosted elsewhere.
         let all = index.catalog.collections.flatMap(\.tracks)
         #expect(all.filter(\.isYouTube).isEmpty)
-        let audio = all.filter { $0.id.contains(".x") }
-        #expect(audio.count == 84)
-        for t in audio {
-            #expect(t.url.hasPrefix("https://github.com/1097mbnalll-ui/qatami/releases/download/ramadan-audio/"), "\(t.id)")
-            #expect(t.url.hasSuffix("/\(t.id).m4a"), "\(t.id)")
-            #expect(t.duration > 600, "\(t.id)")
+        for t in all {
+            #expect(!t.url.contains("github.com/"), "\(t.id)")
+            #expect(t.url.hasPrefix("https://archive.org/") || t.url.hasPrefix("https://nasser-qatami.github.io/qatami/"), "\(t.id)")
         }
     }
 
-    @Test func night27HasTwelveYears() {
-        #expect(index.yearsWith(night: 27).count == 12)
+    @Test func night27HasEightYears() {
+        #expect(index.yearsWith(night: 27).count == 8)
         #expect(index.yearsWith(night: 27).first == 1444)
     }
 
